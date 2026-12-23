@@ -186,7 +186,7 @@ function renderSnd() { sndBtn.textContent = S.sound ? '声音 · 开' : '声音 
 sndBtn.addEventListener('click', () => { S.sound = !S.sound; save(); renderSnd(); if (!S.sound) stopSpeech(); if (!funBox.hidden) renderFun(); if (S.sound) arpeggio([5, 7, 9], .14, .26); });
 renderSnd();
 // 浏览器要求先有一次点击/按键才能出声：第一次交互时把音频打开
-const unlock = () => { if (S.sound) ensureAudio(); removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
+const unlock = () => { if (S.sound) { ensureAudio(); unlockVoice(); } removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
 addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
 function closeFun() { funBox.hidden = true; $('funBtn').classList.remove('on'); }
 $('funBtn').addEventListener('click', () => { funBox.hidden = !funBox.hidden; $('funBtn').classList.toggle('on', !funBox.hidden);
@@ -220,34 +220,20 @@ function thud(vol = .5) {     // 盖章：一声闷响
   const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(48, t + .18);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
 }
-// ---------- 人物配音：用浏览器自带的中文语音朗读台词 ----------
-// 正常说话：音高、语速都用默认值，只是不同角色分到不同的系统语音（男角色男声、女角色女声），听得出是谁在说
-const TONES = [
-  { m: ['Reed', 'Eddy', 'Rocko'], f: ['婷婷', 'Flo', 'Shelley'] },
-  { m: ['Eddy', 'Rocko', 'Reed'], f: ['Shelley', 'Sandy', '婷婷'] },
-  { m: ['Rocko', 'Reed', 'Eddy'], f: ['Flo', 'Sandy', '婷婷'] },
-  { m: ['Reed', 'Eddy'], f: ['Sandy', '婷婷'] },
-  { m: ['Eddy', 'Reed'], f: ['婷婷', 'Flo'] }];
-const FEMALE = /宫|女|娘|执黑|执白|看棋/;
-const pickVoice = names => { for (const n of names) { const v = zhVoices.find(v => v.name.startsWith(n)); if (v) return v; } return zhVoices[0]; };
-let zhVoices = [];
-function loadVoices() {
-  if (!window.speechSynthesis) return;
-  const all = speechSynthesis.getVoices(), zh = all.filter(v => /^zh[-_](CN|Hans)/i.test(v.lang));
-  zhVoices = zh.length ? zh : all.filter(v => /^zh/i.test(v.lang));
-  zhVoices.sort((a, b) => (/Tingting|婷婷|Google/i.test(b.name) ? 1 : 0) - (/Tingting|婷婷|Google/i.test(a.name) ? 1 : 0));
-}
-if (window.speechSynthesis) { loadVoices(); speechSynthesis.addEventListener?.('voiceschanged', loadVoices); }
-const canSpeak = () => S.sound && S.voice && window.speechSynthesis && zhVoices.length;
-function stopSpeech() { if (window.speechSynthesis) speechSynthesis.cancel(); }
-function speakLine(text, idx, who, onend) {
-  if (!canSpeak()) return false;
-  const say = text.replace(/（[^）]*）/g, '').replace(/[—…]+/g, '，').trim();   // 括号里是动作说明，不念
-  if (!say) return false;
-  const u = new SpeechSynthesisUtterance(say), tone = TONES[idx % TONES.length];
-  u.lang = 'zh-CN'; u.voice = who === '旁白' ? pickVoice(['婷婷']) : pickVoice(FEMALE.test(who) ? tone.f : tone.m); u.pitch = 1; u.rate = 1; u.volume = 1;
-  u.onend = onend; u.onerror = onend;
-  stopSpeech(); speechSynthesis.speak(u); return true;
+// ---------- 人物配音：台词提前录好放在 audio/<画>/<第几折>-<第几句>.mp3 ----------
+// 录音用 tools/gen_voice.py 生成：角色轮流用「萌萌的少年音」和「低沉憨厚的大块头音」，旁白用温和女声
+const voiceEl = new Audio(); voiceEl.preload = 'auto';
+let voiceDone = null;
+voiceEl.addEventListener('ended', () => { const f = voiceDone; voiceDone = null; f?.(); });
+voiceEl.addEventListener('error', () => { const f = voiceDone; voiceDone = null; f?.(); });
+function stopSpeech() { voiceDone = null; voiceEl.pause(); }
+// 手机浏览器要求在点击里先播一次，之后才能自动播：第一次交互时静音播一下解锁
+function unlockVoice() { voiceEl.muted = true; voiceEl.src = 'audio/hangong/0-0.mp3'; voiceEl.play().then(() => { if (voiceEl.muted) { voiceEl.pause(); voiceEl.muted = false; } }, () => { voiceEl.muted = false; }); }
+function speakLine(i, k, onend) {
+  if (!S.sound || !S.voice) return false;
+  stopSpeech(); voiceEl.muted = false; voiceEl.src = `audio/${P.id}/${i}-${k}.mp3`; voiceDone = onend;
+  voiceEl.play().catch(() => { if (voiceDone === onend) { voiceDone = null; onend(); } });
+  return true;
 }
 
 // 剧中人每说一句，气泡冒出来时轻轻「叮」一声：像风铃，正弦基音加两个不协和的泛音，余音长、音量小；说话过程中不出声
@@ -412,7 +398,7 @@ function nextLine() {
   // 每句台词开头只轻轻拨两个音（不再逐字出声）：每个角色一个音区，低音、慢，听着舒缓
   // 说话时每隔至少 0.32 秒「嘟」一声，在本角色的音区里缓缓走；旁白不出声
   const names = Object.keys(run.pl.cast);
-  const k = run.k, spoken = speakLine(text, Math.max(0, names.indexOf(who)), who, () => {   // 念完再停一下进下一句
+  const k = run.k, hasVoice = !/^[…。！？，\s]*$/.test(text.replace(/（[^）]*）/g, '')), spoken = hasVoice && speakLine(run.i, k, () => {   // 念完再停一下进下一句
     if (play === run && run.k === k) { clearTimeout(run.timer); run.timer = setTimeout(nextLine, 900); }
   });
   if (!spoken && who !== '旁白') chime(NOTES[[7, 6, 8, 5, 9][Math.max(0, names.indexOf(who)) % 5]]);
