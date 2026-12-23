@@ -31,7 +31,7 @@
 
 | id | 场景 | 来源 | 授权 |
 | --- | --- | --- | --- |
-| koi | 荷花锦鲤池：俯视荷塘，焦散光纹、卵石池岸、荷叶荷花、十尾锦鲤 | 本站原创，WebGL2 着色器和 Canvas 代码绘制，无外部素材、无第三方库 | — |
+| koi | 荷花锦鲤池：俯视荷塘，焦散光纹、卵石池岸、石灯笼、荷叶荷花、八尾锦鲤 | 本站原创，WebGL2 着色器和 Canvas 代码绘制，无外部素材、无第三方库 | — |
 | koipond | 碧水锦鲤：偏写实的池水 | [Himanshu-Sangshetti/koipond](https://github.com/Himanshu-Sangshetti/koipond)，提交 `bb87225` | MIT，[协议全文](scenes/licenses/koipond-LICENSE.txt) |
 | nagomi | 像素锦鲤池：像素画风 | [msk1039/nagomi](https://github.com/msk1039/nagomi)，提交 `01e93a4` | **仅限非商用**，PolyForm Noncommercial 1.0.0，[协议全文](scenes/licenses/nagomi-LICENSE.txt)，Required Notice: Copyright 2026 Mayank Kadam (https://github.com/msk1039) |
 | shanshui | 水墨十景：竹谷、飞鹤、索桥、云峰、红瀑、秋垒、金江、石桥、月湖、雪寺（视频） | [Leonxlnx/shanshui](https://github.com/Leonxlnx/shanshui)，v3 发布页的官方成片 | MIT，Copyright (c) 2026 Leonxlnx，[协议全文](scenes/licenses/shanshui-LICENSE.txt) |
