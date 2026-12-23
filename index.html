@@ -41,6 +41,7 @@
   .card .pic { position: relative; }
   .card .kind { position: absolute; left: 12px; top: 12px; font-size: 12px; line-height: 1; letter-spacing: .12em; padding: 6px 9px; border-radius: 2px; color: #f8eadc; background: rgba(42,36,28,.72); }
   .card .kind.scene { background: #1f6f6b; }
+  .card .kind.aerial { background: #2f5d8a; }
   .card .tag { border: 1px solid var(--seal); color: var(--seal); border-radius: 2px; padding: 0 6px; letter-spacing: .15em; flex: none; }
   .card .meta a { color: #8c7f69; }
   .card .meta a:hover { color: var(--seal); }
@@ -85,12 +86,12 @@
     <div class="seal">传世名画</div>
     <div class="grow">
       <h1 class="serif">千里江山</h1>
-      <p class="serif">选一幅，铺满屏幕，看画卷慢慢展开，或池鱼自在游动。</p>
+      <p class="serif">选一幅，铺满屏幕，看画卷慢慢展开，池鱼自在游动，或随镜头飞过山海。</p>
     </div>
     <label class="auto"><input type="checkbox" id="autoChk"> 轮播：每幅看完自动换下一幅</label>
   </header>
   <main id="cards"></main>
-  <footer>名画图像均来自 Wikimedia Commons 上的公有领域扫描（原作年代久远，按 PD-Art 规则复制品不产生新版权），未使用故宫「名画记」影像。动态场景多由代码实时绘制，其中「碧水锦鲤」来自 koipond（<a href="scenes/licenses/koipond-LICENSE.txt">MIT</a>），「像素锦鲤池」来自 nagomi（<a href="scenes/licenses/nagomi-LICENSE.txt">PolyForm Noncommercial，仅限非商用</a>）；「水墨十景」来自 Leonxlnx 的 <a href="https://github.com/Leonxlnx/shanshui" target="_blank" rel="noopener">Shanshui</a>（<a href="scenes/licenses/shanshui-LICENSE.txt">MIT</a>），「中秋水墨」来自 syydaniel 的 <a href="https://github.com/syydaniel/midautumn-shanshui" target="_blank" rel="noopener">中秋水墨山水</a>（<a href="scenes/licenses/midautumn-shanshui-LICENSE.txt">MIT</a>），两件以视频循环播放。<br>展示中：移动鼠标出现控件 · ← → 换画 · Esc 返回 · 空格暂停 · F 全屏</footer>
+  <footer>名画图像均来自 Wikimedia Commons 上的公有领域扫描（原作年代久远，按 PD-Art 规则复制品不产生新版权），未使用故宫「名画记」影像。动态场景多由代码实时绘制，其中「碧水锦鲤」来自 koipond（<a href="scenes/licenses/koipond-LICENSE.txt">MIT</a>），「像素锦鲤池」来自 nagomi（<a href="scenes/licenses/nagomi-LICENSE.txt">PolyForm Noncommercial，仅限非商用</a>）；「水墨十景」来自 Leonxlnx 的 <a href="https://github.com/Leonxlnx/shanshui" target="_blank" rel="noopener">Shanshui</a>（<a href="scenes/licenses/shanshui-LICENSE.txt">MIT</a>），「中秋水墨」来自 syydaniel 的 <a href="https://github.com/syydaniel/midautumn-shanshui" target="_blank" rel="noopener">中秋水墨山水</a>（<a href="scenes/licenses/midautumn-shanshui-LICENSE.txt">MIT</a>），两件以视频循环播放。「航拍实景」八段为真实拍摄，素材来自 <a href="https://coverr.co/" target="_blank" rel="noopener">Coverr</a>（<a href="scenes/licenses/coverr-LICENSE.txt">许可说明</a>）和 <a href="https://mixkit.co/" target="_blank" rel="noopener">Mixkit</a>（<a href="scenes/licenses/mixkit-LICENSE.txt">许可说明</a>），剪成循环播放，每段出处见卡片。<br>展示中：移动鼠标出现控件 · ← → 换画 · Esc 返回 · 空格暂停 · F 全屏</footer>
 </section>
 
 <section id="viewer" hidden>
@@ -129,7 +130,7 @@ setAuto(auto);
 $('cards').innerHTML = LIST.map(p => `
   <div class="card">
     <a class="open" href="#${p.id}">
-      <div class="pic"><img src="${p.thumb || `tiles/${p.id}/thumb.jpg`}" alt="${esc(p.title)}" loading="lazy" decoding="async" width="720" height="480"><span class="kind ${p.type}">${p.type === 'scene' ? '动态场景' : '名画'}</span></div>
+      <div class="pic"><img src="${p.thumb || `tiles/${p.id}/thumb.jpg`}" alt="${esc(p.title)}" loading="lazy" decoding="async" width="720" height="480"><span class="kind ${p.type}${p.cat ? ' aerial' : ''}">${p.cat || (p.type === 'scene' ? '动态场景' : '名画')}</span></div>
       <div class="txt">
         <h2 class="serif">${esc(p.title)}</h2>
         <div class="who">${esc(p.artist)}</div>

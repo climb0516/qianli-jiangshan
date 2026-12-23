@@ -1,0 +1,18 @@
+Mixkit Stock Video Free License（许可说明，非全文）
+原文：https://mixkit.co/license/#videoFree ，另见用户条款 https://mixkit.co/terms/ （2026-12-23 查看的版本）
+
+适用文件：scenes/aerial-lake.mp4、aerial-snow.mp4、aerial-forest.mp4、aerial-ice.mp4 及对应缩略图
+原页面：
+  https://mixkit.co/free-stock-video/turquoise-blue-water-bay-from-above-5008/
+  https://mixkit.co/free-stock-video/beautiful-landscape-of-snowy-mountains-aerial-3365/
+  https://mixkit.co/free-stock-video/slow-aerial-tour-through-a-mist-covered-forest-28342/
+  https://mixkit.co/free-stock-video/aerial-view-of-arctic-glacier-ice-floes-48402/
+
+原文摘录：
+"Items under the Mixkit Stock Video Free License can be used in your commercial and non-commercial projects,
+for free. You're permitted to download, copy, modify, distribute, publicly perform and broadcast the Items.
+Your rights are non-exclusive, worldwide, sub-licensable and ongoing. Attribution is not required, however,
+we would appreciate it if you credit Mixkit where reasonably possible."
+用户条款另规定不得未经加工直接出售素材，不得把素材汇集成素材库提供。
+
+改动：转成 1080p 30 帧 H.264，去掉声音，首尾叠化成循环；aerial-ice 由 720p 放大。

@@ -1,9 +1,11 @@
-// 水墨视频场景：两个场景共用。引擎给的画布不用（藏起来），在旁边放一个静音循环的 <video>，由浏览器硬件解码。
+// 视频场景：水墨和航拍实景共用。引擎给的画布不用（藏起来），在旁边放一个静音循环的 <video>，由浏览器硬件解码。
 // shanshui  —— Leonxlnx/shanshui，MIT License，Copyright (c) 2026 Leonxlnx，https://github.com/Leonxlnx/shanshui
 // midautumn —— syydaniel/midautumn-shanshui，MIT License，Copyright (c) 2026 syydaniel，https://github.com/syydaniel/midautumn-shanshui
+// aerial-*  —— 航拍实景，素材来自 Coverr 和 Mixkit，逐条出处见 paintings.js 和 README「航拍实景」。
 // 协议全文见 scenes/licenses/；视频怎么来的、改了什么见 README「水墨视频场景」。
 (() => {
   const FILES = { shanshui: ['scenes/shanshui.mp4', '#e9e2d6'], midautumn: ['scenes/midautumn.mp4', '#e8e2ce'] };
+  for (const k of ['peak', 'senja', 'island', 'cliff', 'lake', 'snow', 'forest', 'ice']) FILES['aerial-' + k] = [`scenes/aerial-${k}.mp4`, '#14181b'];
   const make = ([src, paper]) => canvas => {
     const v = document.createElement('video');
     v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.disablePictureInPicture = true; v.src = src;

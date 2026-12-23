@@ -1,0 +1,18 @@
+Coverr License（许可说明，非全文）
+原文：https://coverr.co/license （摘录自 2026-12-23 查看的版本，页面标注日期 Dec 14, 2026）
+
+适用文件：scenes/aerial-peak.mp4、aerial-senja.mp4、aerial-island.mp4、aerial-cliff.mp4 及对应缩略图
+原页面：
+  https://coverr.co/videos/overlooking-the-mountains-b1u9fiuohy
+  https://coverr.co/videos/mountains-in-senja-lemjdmcahp
+  https://coverr.co/videos/desert-island-rbifbazz2k
+  https://coverr.co/videos/cliffs-on-praia-do-pinhao-beach-0d18lxyezg
+
+原文摘录：
+"Coverr grants you a free, irrevocable, non-exclusive, worldwide license to download, copy, modify,
+perform and use them, including commercially, without asking anyone's permission."
+"Not Allowed: Selling the files as they are. No selling, giving away or uploading the raw files, packs or
+collections to other stock sites or marketplaces."
+"No AI training. Nothing from Coverr may be used to train AI models."
+
+改动：转成 1080p 30 帧 H.264，去掉声音，首尾叠化成循环。

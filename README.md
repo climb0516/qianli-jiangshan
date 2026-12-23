@@ -1,6 +1,6 @@
 # 千里江山 · 传世名画与动态场景
 
-一个纯静态的中国传世名画与中国风动态场景合集。首页是选择页，卡片左上角标明「名画」或「动态场景」，点哪一幅就进入它的全屏展示。名画铺满窗口，自动缓慢移动；手卷从卷首（右端）往左展开，立轴从上往下看；走到头停几秒，柔和淡出，再回到开头。锦鲤池场景实时渲染，点一下水面会有回应；水墨场景是循环视频。适合挂在副屏上。
+一个纯静态的中国传世名画与中国风动态场景合集。首页是选择页，卡片左上角标明「名画」「动态场景」或「航拍实景」，点哪一幅就进入它的全屏展示。名画铺满窗口，自动缓慢移动；手卷从卷首（右端）往左展开，立轴从上往下看；走到头停几秒，柔和淡出，再回到开头。锦鲤池场景实时渲染，点一下水面会有回应；水墨和航拍场景是循环视频。适合挂在副屏上。
 
 线上地址：https://climb0516.github.io/qianli-jiangshan/
 
@@ -46,11 +46,30 @@ koipond 和 nagomi 只取了渲染核心，去掉了原来的界面、统计和�
 - 水墨十景（`scenes/shanshui.mp4`）：官方成片 60 帧 60 秒，一帧不丢按 30 帧播放，即放慢一倍，每幅约 12 秒，一轮 2 分钟；石桥那幅水面倒影里两条贴图边缘细线做了插值修补；开头 1.8 秒从片尾的白纸淡入，循环不跳；去掉声音
 - 中秋水墨（`scenes/midautumn.mp4`）：原片是 1080×1920 竖屏。这里用作者的 `scene.glsl` 直接按 16:9 渲染（2 倍超采样），两侧的山、云、水面由同一个着色器自然延展，没有黑边；另外按宽屏放宽了暗角，结尾由淡到黑改为淡回开头的白纸；去掉声音，速度不变，一轮 30 秒
 
+### 航拍实景
+
+八段真实拍摄的航拍视频，卡片左上角标「航拍实景」（`paintings.js` 里的 `cat` 字段），同样由 `scenes/ink-video.js` 播放：
+
+| id | 场景 | 来源 | 授权 |
+| --- | --- | --- | --- |
+| aerial-peak | 峰峦草坡：山峰与金色草坡 | [Coverr](https://coverr.co/videos/overlooking-the-mountains-b1u9fiuohy) | Coverr 免费许可，[说明](scenes/licenses/coverr-LICENSE.txt) |
+| aerial-senja | 挪威山湖：挪威 Senja 秋日湖山 | [Coverr](https://coverr.co/videos/mountains-in-senja-lemjdmcahp) | Coverr 免费许可，[说明](scenes/licenses/coverr-LICENSE.txt) |
+| aerial-island | 碧海孤岛：热带海岛与浅滩 | [Coverr](https://coverr.co/videos/desert-island-rbifbazz2k) | Coverr 免费许可，[说明](scenes/licenses/coverr-LICENSE.txt) |
+| aerial-cliff | 海岸崖壁：葡萄牙 Pinhão 海滩 | [Coverr](https://coverr.co/videos/cliffs-on-praia-do-pinhao-beach-0d18lxyezg) | Coverr 免费许可，[说明](scenes/licenses/coverr-LICENSE.txt) |
+| aerial-lake | 碧湖群山：林海、碧湖与远山 | [Mixkit](https://mixkit.co/free-stock-video/turquoise-blue-water-bay-from-above-5008/) | Mixkit 免费许可，[说明](scenes/licenses/mixkit-LICENSE.txt) |
+| aerial-snow | 雪山云海：雪林、云海与雪峰 | [Mixkit](https://mixkit.co/free-stock-video/beautiful-landscape-of-snowy-mountains-aerial-3365/) | Mixkit 免费许可，[说明](scenes/licenses/mixkit-LICENSE.txt) |
+| aerial-forest | 雾中森林：晨雾里的山林 | [Mixkit](https://mixkit.co/free-stock-video/slow-aerial-tour-through-a-mist-covered-forest-28342/) | Mixkit 免费许可，[说明](scenes/licenses/mixkit-LICENSE.txt) |
+| aerial-ice | 冰川浮冰：冰湖上的浮冰 | [Mixkit](https://mixkit.co/free-stock-video/aerial-view-of-arctic-glacier-ice-floes-48402/) | Mixkit 免费许可，[说明](scenes/licenses/mixkit-LICENSE.txt) |
+
+Coverr 和 Mixkit 的素材数据里没有给出拍摄者姓名，所以只标平台和原页面。两家都允许免费下载、修改并用在网站上，不强制署名；都不允许把素材单独出售，或收集成素材库再提供给别人。这些视频不适用本仓库其他内容的授权，要另作他用请到原页面查看许可。
+
+相对原片的改动：统一成 1920×1080、30 帧、H.264，去掉声音；24 / 25 帧的原片用运动补帧转成 30 帧，速度不变；结尾 1.5 秒叠化回开头，循环不跳。`aerial-ice` 的原片只有 1280×720，是放大的，近看会软一些。
+
 ### 新增一个场景
 
 1. 写 `scenes/<id>.js`，注册 `window.SCENES['<id>'] = canvas => ({ pause(停), resize(), destroy(), tap(x, y) })`。画布已铺满窗口；`tap` 可省；不支持时返回 `null`；`destroy` 里要停掉循环、移除监听、释放显存
 2. 截一张 720×480 的实际画面存成 `scenes/<id>-thumb.jpg`
-3. 在 `paintings.js` 加一行 `type: 'scene'`，写上 `script`、`thumb`、`dur`（轮播停留秒数）、`license`，有出处的写 `source`；视频类场景加 `tag: '视频'`
+3. 在 `paintings.js` 加一行 `type: 'scene'`，写上 `script`、`thumb`、`dur`（轮播停留秒数）、`license`，有出处的写 `source`；视频类场景加 `tag: '视频'`；航拍视频再加 `cat: '航拍实景'`，并把文件名登记到 `scenes/ink-video.js`
 
 ## 新增一幅名画
 
@@ -69,7 +88,7 @@ koipond 和 nagomi 只取了渲染核心，去掉了原来的界面、统计和�
 - 选择页只加载每幅一张 720×480 的缩略图（约 50–130KB，懒加载）
 - 展示页按「窗口高度（手卷）或宽度（立轴）× 设备像素比」挑最小够用的瓦片档位，只加载视口前后各半屏内的瓦片，更远的从 DOM 移除并释放；离开展示页或换画时全部释放，动画循环也停掉
 - 平移只改一个容器的 `transform: translate3d`，`requestAnimationFrame` 驱动，位置对齐到设备像素；名画不用 WebGL
-- 水墨视频只在进入时才下载，由浏览器解码；页面隐藏或暂停时停播，离开时移除并释放
+- 水墨和航拍视频只在进入时才下载，由浏览器解码；页面隐藏或暂停时停播，离开时移除并释放
 - 动态场景的脚本只在进入时才加载；限 30 帧、限制渲染像素数；页面隐藏或暂停时停止循环，离开时销毁画布并释放 WebGL 上下文
 - 全部瓦片约 70MB
 
