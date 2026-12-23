@@ -219,14 +219,10 @@ function thud(vol = .5) {     // 盖章：一声闷响
   const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(48, t + .18);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
 }
-// 剧中人说话时的「叽里咕噜」声：每个角色一个音高，像游戏里的对白音
-function blip(f, vol = .1) {
-  if (!S.sound || !ensureAudio()) return;
-  // 方波音色亮、笔记本喇叭也听得清；每个字音高随机抖一点，听起来像在说话
-  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), k = 1 + (Math.random() - .5) * .25;
-  o.type = 'square'; o.frequency.setValueAtTime(f * k, t); o.frequency.exponentialRampToValueAtTime(f * k * .85, t + .06);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .005); g.gain.exponentialRampToValueAtTime(.001, t + .06);
-  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .07);
+// 剧中人说话时轻轻拨几下古琴：每个角色有自己的音区，在五声音阶上缓缓走，像给对白配的小旋律
+function voiceStep(v) {
+  v.i = Math.max(v.lo, Math.min(v.lo + 4, v.i + (Math.random() < .5 ? -1 : 1) * (Math.random() < .75 ? 1 : 2)));
+  pluck(NOTES[v.i], .13);
 }
 const arpeggio = (ids, gap = .16, vol = .22) => ids.forEach((i, k) => pluck(NOTES[i], vol, k * gap));
 
@@ -381,9 +377,10 @@ function nextLine() {
   puppetSpeak(run, who);
   let n = 0; const chars = [...text];
   run.fill = () => { sp.textContent = text; if (bodyEl) bodyEl.textContent = text; };
-  const voice = who === '旁白' ? 0 : [660, 520, 780, 440, 590][Math.max(0, names.indexOf(who)) % 5] * (who === '驴' ? .45 : 1);
+  const lo = who === '驴' ? 0 : [4, 2, 6, 1, 5][Math.max(0, names.indexOf(who)) % 5], voice = who === '旁白' ? null : { lo, i: lo + 2 };
+  let since = 9;
   run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join('');
-    if (voice && !/[，。！？、…—（）「」\s]/.test(chars[n - 1])) blip(voice); sp.textContent = t; if (bodyEl) bodyEl.textContent = t;
+    if (voice && !/[，。！？、…—（）「」\s]/.test(chars[n - 1]) && ++since >= 4) { since = 0; voiceStep(voice); } sp.textContent = t; if (bodyEl) bodyEl.textContent = t;
     if (n >= chars.length) { clearInterval(run.typing); run.typing = 0; puppetQuiet(run, who); } }, 55);
   run.timer = setTimeout(nextLine, 1500 + chars.length * 55 + chars.length * 90);
 }
