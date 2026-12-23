@@ -36,3 +36,10 @@ TILE_W=1024 tools/make_tiles.sh <原图.jpg> tiles/<id> 1600 800
 ```
 
 需要 ImageMagick 7（`magick`）。切好后在 `index.html` 的 `PAINTINGS` 里登记宽高和档位。
+
+## 截图
+
+线上页面在 1920×1080（2 倍像素比）窗口里间隔 6 秒的两张截图，画面向右移动了约 110px（视口沿手卷向左推进）：
+
+![](screenshots/live-1.jpg)
+![](screenshots/live-2.jpg)
