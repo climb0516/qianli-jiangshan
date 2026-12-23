@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>千里江山图 · 长卷</title>
+<meta name="description" content="北宋王希孟《千里江山图》真迹扫描长卷，铺满窗口自动缓慢展卷。图像来自 Wikimedia Commons，公有领域（PD-Art）。">
+<meta name="image-source" content="https://commons.wikimedia.org/wiki/File:Wang_Ximeng._A_Thousand_Li_of_Rivers_and_Mountains._(Complete,_51,3x1191,5_cm)._1113._Palace_museum,_Beijing.jpg">
+<meta name="image-license" content="Public domain (PD-Art / PD-old-100)">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #17130e; }
+  body.idle { cursor: none; }
+  #stage { position: fixed; inset: 0; overflow: hidden; opacity: 0; transition: opacity 2.4s ease; }
+  #stage.on { opacity: 1; }
+  #strip { position: absolute; left: 0; top: 0; height: 100%; will-change: transform; }
+  #strip img { position: absolute; top: 0; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+  /* 右下角隐藏热区：鼠标移过去才露出一个小圆点，点开是来源说明 */
+  #hot { position: fixed; right: 0; bottom: 0; width: 56px; height: 56px; z-index: 3; }
+  #dot { position: absolute; right: 14px; bottom: 12px; width: 22px; height: 22px; border-radius: 50%;
+         border: 1px solid rgba(240,225,190,.55); color: rgba(240,225,190,.8); font: 13px/22px Georgia, serif;
+         text-align: center; opacity: 0; transition: opacity .4s; cursor: pointer; background: rgba(20,16,10,.35); }
+  #hot:hover #dot { opacity: 1; }
+  #about { position: fixed; right: 16px; bottom: 50px; z-index: 4; max-width: 380px; padding: 16px 18px;
+           background: rgba(22,18,12,.86); color: #eadfc4; border: 1px solid rgba(234,223,196,.2); border-radius: 6px;
+           font: 13px/1.7 -apple-system, "PingFang SC", sans-serif; display: none; backdrop-filter: blur(6px); }
+  #about.show { display: block; }
+  #about h2 { margin: 0 0 6px; font: 600 17px/1.4 "Songti SC", serif; letter-spacing: .1em; }
+  #about a { color: #d9b876; }
+  #about .sw { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #about .sw button { background: none; border: 1px solid rgba(234,223,196,.35); color: #eadfc4; border-radius: 4px;
+                      padding: 3px 10px; cursor: pointer; font: inherit; }
+  #about .sw button.cur { border-color: #d9b876; color: #d9b876; }
+  #about .keys { margin-top: 8px; opacity: .6; font-size: 12px; }
+</style>
+<script defer src="https://climb0516.github.io/site-analytics/track.js" data-site="qianli-jiangshan"></script>
+</head>
+<body>
+<div id="stage"><div id="strip"></div></div>
+<div id="hot"><div id="dot" title="关于">i</div></div>
+<div id="about"></div>
+<script>
+// 画作清单：w/h 是原图尺寸；levels 是切好的瓦片高度档位（tiles/<id>/h<高度>/NNN.jpg）
+const PAINTINGS = {
+  qianli: {
+    title: '千里江山图', artist: '北宋 · 王希孟', note: '绢本设色，51.3 × 1191.5 cm，北京故宫博物院藏',
+    w: 39974, h: 1600, levels: [1600, 800],
+    source: 'https://commons.wikimedia.org/wiki/File:Wang_Ximeng._A_Thousand_Li_of_Rivers_and_Mountains._(Complete,_51,3x1191,5_cm)._1113._Palace_museum,_Beijing.jpg',
+    license: '公有领域（PD-Art，PD-old-100）',
+  },
+  /*QINGMING*/
+};
+const TILE_W = 1024, OVERLAP = 2;
+
+const q = new URLSearchParams(location.search);
+let pid = PAINTINGS[q.get('p')] ? q.get('p') : 'qianli';
+const BASE_SPEED = +(q.get('speed') || 16);         // 每 1000px 窗口高度下的 CSS px/秒
+const LTR = q.get('dir') === 'ltr';                  // 默认按手卷从右往左看
+
+const stage = document.getElementById('stage'), strip = document.getElementById('strip');
+let P, level, scale, tileCss, paintW, vw, vh, x, tiles = new Map();
+let paused = false, phase = 'run', phaseT = 0, last = 0;
+
+function setup(keepFrac) {
+  vw = innerWidth; vh = innerHeight;
+  const dpr = devicePixelRatio || 1, need = vh * dpr * 0.9;
+  level = P.levels.slice().sort((a, b) => a - b).find(l => l >= need) || Math.max(...P.levels);
+  const levelW = Math.round(P.w * level / P.h);
+  scale = vh / level;
+  tileCss = TILE_W * scale;
+  paintW = levelW * scale;
+  P.count = Math.ceil(levelW / TILE_W);
+  for (const img of tiles.values()) img.remove();
+  tiles.clear();
+  strip.style.width = paintW + 'px';
+  const maxX = Math.max(0, paintW - vw);
+  x = keepFrac != null ? keepFrac * maxX : (LTR ? 0 : maxX);
+}
+
+function wantTile(i) {
+  if (tiles.has(i)) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.alt = '';
+  img.style.left = (i * tileCss) + 'px';
+  img.style.width = ((TILE_W + OVERLAP) * scale) + 'px';
+  img.src = `tiles/${pid}/h${level}/${String(i).padStart(3, '0')}.jpg`;
+  tiles.set(i, img);
+  img.decode().catch(() => {}).then(() => { if (tiles.get(i) === img) strip.appendChild(img); });
+}
+
+function updateTiles() {
+  const margin = vw * 0.5;
+  const a = Math.max(0, Math.floor((x - margin) / tileCss)), b = Math.min(P.count - 1, Math.floor((x + vw + margin) / tileCss));
+  for (let i = a; i <= b; i++) wantTile(i);
+  // 滚出视口较远（再多半屏）的瓦片直接释放
+  const ka = Math.floor((x - margin * 2) / tileCss), kb = Math.floor((x + vw + margin * 2) / tileCss);
+  for (const [i, img] of tiles) if (i < ka || i > kb) { img.remove(); img.removeAttribute('src'); tiles.delete(i); }
+}
+
+function place() {
+  const dpr = devicePixelRatio || 1;
+  strip.style.transform = `translate3d(${-Math.round(x * dpr) / dpr}px,0,0)`;
+}
+
+function frame(t) {
+  const dt = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t;
+  const maxX = Math.max(0, paintW - vw), v = BASE_SPEED * vh / 1000;
+  if (!paused) {
+    if (phase === 'run') {
+      x += (LTR ? v : -v) * dt;
+      if (LTR ? x >= maxX : x <= 0) { x = LTR ? maxX : 0; phase = 'hold'; phaseT = 0; }
+    } else {
+      phaseT += dt;
+      if (phase === 'hold' && phaseT > 4) { stage.classList.remove('on'); phase = 'fade'; phaseT = 0; }
+      else if (phase === 'fade' && phaseT > 2.6) {     // 淡出完成，回到卷首再淡入
+        x = LTR ? 0 : maxX; updateTiles(); place();
+        phase = 'back'; phaseT = 0;
+      } else if (phase === 'back' && phaseT > 0.8) { stage.classList.add('on'); phase = 'run'; }
+    }
+  }
+  updateTiles(); place();
+  requestAnimationFrame(frame);
+}
+
+function aboutHtml() {
+  const sw = Object.entries(PAINTINGS).map(([k, p]) =>
+    `<button data-p="${k}" class="${k === pid ? 'cur' : ''}">${p.title}</button>`).join('');
+  return `<h2>${P.title}</h2><div>${P.artist}　${P.note}</div>
+    <div style="margin-top:8px">图像来源：<a href="${P.source}" target="_blank" rel="noopener">Wikimedia Commons</a><br>授权：${P.license}</div>
+    ${Object.keys(PAINTINGS).length > 1 ? `<div class="sw">${sw}</div>` : ''}
+    <div class="keys">空格 暂停 · ← → 快进/后退 · F 全屏 · I 关闭</div>`;
+}
+const about = document.getElementById('about');
+function renderAbout() { about.innerHTML = aboutHtml(); }
+about.addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) switchTo(b.dataset.p); });
+document.getElementById('dot').addEventListener('click', () => about.classList.toggle('show'));
+
+function switchTo(id) {
+  if (!PAINTINGS[id] || id === pid && P) return;
+  pid = id; P = PAINTINGS[id];
+  document.title = P.title + ' · 长卷';
+  const u = new URL(location); id === 'qianli' ? u.searchParams.delete('p') : u.searchParams.set('p', id); history.replaceState(null, '', u);
+  stage.classList.remove('on');
+  renderAbout();
+  setTimeout(() => { setup(); phase = 'back'; phaseT = 0; }, 1200);   // 先淡出再换画
+}
+
+addEventListener('keydown', e => {
+  const maxX = Math.max(0, paintW - vw);
+  if (e.key === ' ') { paused = !paused; e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') x = Math.max(0, x - vw * 0.5);
+  else if (e.key === 'ArrowRight') x = Math.min(maxX, x + vw * 0.5);
+  else if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  else if (e.key === 'i' || e.key === 'I') about.classList.toggle('show');
+});
+
+let rT;
+addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => {
+  const maxX = Math.max(0, paintW - vw); setup(maxX ? x / maxX : 0); }, 200); });
+
+let idleT;
+addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idleT);
+  idleT = setTimeout(() => document.body.classList.add('idle'), 2500); });
+idleT = setTimeout(() => document.body.classList.add('idle'), 2500);
+
+P = PAINTINGS[pid];
+document.title = P.title + ' · 长卷';
+setup(); renderAbout(); place(); updateTiles();
+phase = 'back'; phaseT = 0;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
