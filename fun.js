@@ -220,16 +220,14 @@ function thud(vol = .5) {     // 盖章：一声闷响
   const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(48, t + .18);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
 }
-// 剧中人每说一句，气泡冒出来时轻轻「叮」一声：像风铃，正弦基音加两个不协和的泛音，余音长、音量小；说话过程中不出声
 // ---------- 人物配音：用浏览器自带的中文语音朗读台词 ----------
-// 两种卡通腔调轮流分给角色：一种又高又快、活泼带劲；一种又低又慢、憨憨的。旁白用正常语速
-// 有多个中文语音（Mac 上有 Eddy、Reed、Grandpa、Flo、Shelley 等）时按角色挑不同的嗓子；女角色用女声
+// 正常说话：音高、语速都用默认值，只是不同角色分到不同的系统语音（男角色男声、女角色女声），听得出是谁在说
 const TONES = [
-  { pitch: 1.7, rate: 1.15, m: ['Eddy', 'Rocko', 'Reed'], f: ['Flo', 'Sandy', '婷婷'] },          // 活泼：又高又快
-  { pitch: .6, rate: .8, m: ['Grandpa', 'Reed', 'Rocko'], f: ['Grandma', 'Shelley', '婷婷'] },    // 憨憨：又低又慢
-  { pitch: 1.4, rate: 1.08, m: ['Rocko', 'Eddy'], f: ['Shelley', 'Flo', '婷婷'] },
-  { pitch: .8, rate: .88, m: ['Reed', 'Grandpa'], f: ['Sandy', 'Grandma', '婷婷'] },
-  { pitch: 1.2, rate: 1, m: ['Eddy', 'Reed'], f: ['婷婷', 'Flo'] }];
+  { m: ['Reed', 'Eddy', 'Rocko'], f: ['婷婷', 'Flo', 'Shelley'] },
+  { m: ['Eddy', 'Rocko', 'Reed'], f: ['Shelley', 'Sandy', '婷婷'] },
+  { m: ['Rocko', 'Reed', 'Eddy'], f: ['Flo', 'Sandy', '婷婷'] },
+  { m: ['Reed', 'Eddy'], f: ['Sandy', '婷婷'] },
+  { m: ['Eddy', 'Reed'], f: ['婷婷', 'Flo'] }];
 const FEMALE = /宫|女|娘|执黑|执白|看棋/;
 const pickVoice = names => { for (const n of names) { const v = zhVoices.find(v => v.name.startsWith(n)); if (v) return v; } return zhVoices[0]; };
 let zhVoices = [];
@@ -246,12 +244,13 @@ function speakLine(text, idx, who, onend) {
   if (!canSpeak()) return false;
   const say = text.replace(/（[^）]*）/g, '').replace(/[—…]+/g, '，').trim();   // 括号里是动作说明，不念
   if (!say) return false;
-  const u = new SpeechSynthesisUtterance(say), tone = who === '旁白' ? { pitch: 1, rate: .95 } : who === '驴' ? { pitch: .3, rate: .75 } : TONES[idx % TONES.length];
-  u.lang = 'zh-CN'; u.voice = who === '旁白' ? pickVoice(['婷婷']) : who === '驴' ? pickVoice(['Grandpa', 'Reed']) : pickVoice(FEMALE.test(who) ? tone.f : tone.m); u.pitch = tone.pitch; u.rate = tone.rate; u.volume = 1;
+  const u = new SpeechSynthesisUtterance(say), tone = TONES[idx % TONES.length];
+  u.lang = 'zh-CN'; u.voice = who === '旁白' ? pickVoice(['婷婷']) : pickVoice(FEMALE.test(who) ? tone.f : tone.m); u.pitch = 1; u.rate = 1; u.volume = 1;
   u.onend = onend; u.onerror = onend;
   stopSpeech(); speechSynthesis.speak(u); return true;
 }
 
+// 剧中人每说一句，气泡冒出来时轻轻「叮」一声：像风铃，正弦基音加两个不协和的泛音，余音长、音量小；说话过程中不出声
 function chime(f, vol = .09) {
   if (!S.sound || !ensureAudio()) return;
   const t = ac.currentTime, out = ac.createGain(); out.gain.value = vol; out.connect(master);
