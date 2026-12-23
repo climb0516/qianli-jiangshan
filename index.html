@@ -25,7 +25,14 @@
   header .grow { flex: 1; }
   .auto { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink2); user-select: none; white-space: nowrap; }
   .auto input { accent-color: var(--seal); width: 16px; height: 16px; margin: 0; }
-  #cards { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 30px 28px; }
+  #cards { max-width: 1180px; margin: 0 auto; }
+  .group + .group { margin-top: 64px; }
+  .ghead { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+  .ghead::before { content: ""; width: 6px; height: 30px; background: var(--seal); border-radius: 1px; flex: none; }
+  .ghead::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .ghead h2 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: .18em; line-height: 1.3; }
+  .ghead span { color: var(--gold); letter-spacing: .1em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 30px 28px; }
   .card { background: #fbf8f0; border: 1px solid var(--line); border-radius: 4px;
           overflow: hidden; transition: transform .35s ease, box-shadow .35s ease; }
   .card:hover, .card:focus-within { transform: translateY(-4px); box-shadow: 0 14px 30px -14px rgba(60,40,10,.35); outline: none; }
@@ -34,7 +41,7 @@
   .card:hover img { transform: scale(1.04); }
   .card .open { display: block; color: inherit; text-decoration: none; outline: none; }
   .card .txt { padding: 14px 18px 0; }
-  .card h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: .12em; }
+  .card h3 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: .12em; }
   .card .who { color: var(--gold); font-size: 13px; letter-spacing: .1em; margin-top: 2px; }
   .card .intro { margin: 8px 0 10px; color: #4a4033; font-size: 14px; }
   .card .meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: #8c7f69; border-top: 1px dashed var(--line); padding: 9px 0 14px; margin: 0 18px; }
@@ -47,7 +54,7 @@
   .card .meta a:hover { color: var(--seal); }
   footer { max-width: 1180px; margin: 44px auto 0; color: #8c7f69; font-size: 13px; text-align: center; border-top: 1px solid var(--line); padding-top: 18px; }
   footer a { color: inherit; }
-  @media (max-width: 640px) { header { flex-wrap: wrap; } header h1 { font-size: 30px; } #gallery { padding-top: 32px; } }
+  @media (max-width: 640px) { header { flex-wrap: wrap; } header h1 { font-size: 30px; } #gallery { padding-top: 32px; } .group + .group { margin-top: 48px; } .ghead h2 { font-size: 26px; } }
 
   /* ---------- 展示页 ---------- */
   #viewer { position: fixed; inset: 0; background: #15110c; overflow: hidden; }
@@ -107,9 +114,12 @@
   </div>
 </section>
 
-<script src="paintings.js"></script>
+<script src="paintings.js?v=2"></script>
 <script>
-const LIST = window.PAINTINGS, BY = Object.fromEntries(LIST.map(p => [p.id, p]));
+// 按大类分组；group 漏写或写错的归到末尾「其他」，不会从页面上消失。LIST 是分组后的顺序，左右切换和轮播都用它
+const GROUPS = window.GROUPS.map(g => ({ ...g, items: window.PAINTINGS.filter(p => p.group === g.id) }));
+GROUPS.push({ id: 'other', title: '其他', items: window.PAINTINGS.filter(p => !window.GROUPS.some(g => g.id === p.group)) });
+const LIST = GROUPS.flatMap(g => g.items), BY = Object.fromEntries(LIST.map(p => [p.id, p]));
 const TILE = 1024;
 const q = new URLSearchParams(location.search);
 const BASE_SPEED = +(q.get('speed') || 16);   // 每 1000px 窗口高度下的 CSS px/秒
@@ -127,19 +137,24 @@ $('autoBtn').addEventListener('click', () => setAuto(!auto));
 setAuto(auto);
 
 // ---------- 选择页 ----------
-$('cards').innerHTML = LIST.map(p => `
+const cardHTML = p => `
   <div class="card">
     <a class="open" href="#${p.id}">
       <div class="pic"><img src="${p.thumb || `tiles/${p.id}/thumb.jpg`}" alt="${esc(p.title)}" loading="lazy" decoding="async" width="720" height="480"><span class="kind ${p.type}${p.cat ? ' aerial' : ''}">${p.cat || (p.type === 'scene' ? '动态场景' : '名画')}</span></div>
       <div class="txt">
-        <h2 class="serif">${esc(p.title)}</h2>
+        <h3 class="serif">${esc(p.title)}</h3>
         <div class="who">${esc(p.artist)}</div>
         <p class="intro">${esc(p.intro)}</p>
       </div>
     </a>
     <div class="meta"><span class="tag">${p.type === 'scene' ? p.tag || '实时' : p.orient === 'v' ? '立轴' : '手卷'}</span>
       <span>${esc(p.license)}${p.source ? ` · <a href="${esc(p.source)}" target="_blank" rel="noopener">来源</a>` : ''}</span></div>
-  </div>`).join('');
+  </div>`;
+$('cards').innerHTML = GROUPS.filter(g => g.items.length).map(g => `
+  <section class="group" aria-labelledby="g-${g.id}">
+    <div class="ghead"><h2 class="serif" id="g-${g.id}">${esc(g.title)}</h2><span class="serif">${g.items.length} 件</span></div>
+    <div class="grid">${g.items.map(cardHTML).join('')}</div>
+  </section>`).join('');
 
 // ---------- 展示引擎 ----------
 let P = null, level, scale, tileCss, count, paintLen, viewLen, pos = 0, maxPos = 0, dirSign = -1;

@@ -58,4 +58,4 @@ echo "  thumb.jpg：$(du -h "$OUT/thumb.jpg" | cut -f1)"
 
 echo
 echo "把下面这一行加到 paintings.js（补上 title / artist / note / intro / source / license）："
-echo "  { id: '$ID', title: '', artist: '', note: '', intro: '', orient: '$ORIENT', w: $SW, h: $SH, levels: [${(j:, :)LEVELS}], source: '', license: '' },"
+echo "  { type: 'painting', group: 'painting', id: '$ID', title: '', artist: '', note: '', intro: '', orient: '$ORIENT', w: $SW, h: $SH, levels: [${(j:, :)LEVELS}], source: '', license: '' },"
