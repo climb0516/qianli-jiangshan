@@ -1,6 +1,6 @@
-# 千里江山 · 传世名画长卷
+# 千里江山 · 传世名画与动态场景
 
-一个纯静态的中国传世名画合集。首页是选择页，点哪一幅就进入它的全屏展示：画面铺满窗口，自动缓慢移动；手卷从卷首（右端）往左展开，立轴从上往下看；走到头停几秒，柔和淡出，再回到开头。适合挂在副屏上。
+一个纯静态的中国传世名画与中国风动态场景合集。首页是选择页，卡片左上角标明「名画」或「动态场景」，点哪一幅就进入它的全屏展示。名画铺满窗口，自动缓慢移动；手卷从卷首（右端）往左展开，立轴从上往下看；走到头停几秒，柔和淡出，再回到开头。动态场景实时渲染，一直自己动，点一下水面会有回应。适合挂在副屏上。
 
 线上地址：https://climb0516.github.io/qianli-jiangshan/
 
@@ -9,7 +9,7 @@
 - 选择页点卡片进入展示；每幅有独立网址，如 `#qianli`、`#xishan`，刷新后直接进入那一幅
 - 展示页画面上不放面板。移动鼠标或按键时浮现极简控件（返回 / 上一幅 / 下一幅 / 轮播 / 全屏），3 秒不动自动隐藏，鼠标指针也一起隐藏
 - 键盘：`←` `→` 上一幅 / 下一幅，`Esc` 返回选择页，`空格` 暂停 / 继续，`F` 全屏
-- 轮播：选择页右上角或展示页右上角打开，每幅放完自动换下一幅（设置记在本机浏览器里）
+- 轮播：选择页右上角或展示页右上角打开，每幅放完自动换下一幅，动态场景每个停留 2 分钟（设置记在本机浏览器里）
 - URL 参数：`?speed=16` 调速度（窗口每 1000px 高度对应的像素/秒，默认 16）；`?dir=ltr` 让手卷改成从左往右
 
 ## 收录画作与授权
@@ -27,7 +27,23 @@
 
 考虑过但没收：张择端原本《清明上河图》（Commons 上最清晰的 38414 × 1800 版来源只写「百度贴吧」，出处不明，可能来自名画记）；《富春山居图》《江山秋色图》《韩熙载夜宴图》《洛神赋图》（Commons 上公有领域全卷高度都不到 1600 像素）。
 
-## 新增一幅
+## 动态场景
+
+| id | 场景 | 来源 | 授权 |
+| --- | --- | --- | --- |
+| koi | 荷花锦鲤池：俯视荷塘，焦散光纹、卵石池岸、荷叶荷花、十尾锦鲤 | 本站原创，WebGL2 着色器和 Canvas 代码绘制，无外部素材、无第三方库 | — |
+| koipond | 碧水锦鲤：偏写实的池水 | [Himanshu-Sangshetti/koipond](https://github.com/Himanshu-Sangshetti/koipond)，提交 `bb87225` | MIT，[协议全文](scenes/licenses/koipond-LICENSE.txt) |
+| nagomi | 像素锦鲤池：像素画风 | [msk1039/nagomi](https://github.com/msk1039/nagomi)，提交 `01e93a4` | **仅限非商用**，PolyForm Noncommercial 1.0.0，[协议全文](scenes/licenses/nagomi-LICENSE.txt)，Required Notice: Copyright 2026 Mayank Kadam (https://github.com/msk1039) |
+
+两个第三方场景只取了渲染核心，去掉了原来的界面、统计和声音，限 30 帧并降低了渲染分辨率；仓库里放的是打包产物，适配代码和打包脚本在 `tools/scenes/`（`build.sh` 会拉取上面固定的上游提交重新打包）。两者都内含 [three.js](https://github.com/mrdoob/three.js)（[MIT](scenes/licenses/three-LICENSE.txt)）。如果要把本站用于商业用途，必须先移除 nagomi。
+
+### 新增一个场景
+
+1. 写 `scenes/<id>.js`，注册 `window.SCENES['<id>'] = canvas => ({ pause(停), resize(), destroy(), tap(x, y) })`。画布已铺满窗口；`tap` 可省；不支持时返回 `null`；`destroy` 里要停掉循环、移除监听、释放显存
+2. 截一张 720×480 的实际画面存成 `scenes/<id>-thumb.jpg`
+3. 在 `paintings.js` 加一行 `type: 'scene'`，写上 `script`、`thumb`、`dur`（轮播停留秒数）、`license`，有出处的写 `source`
+
+## 新增一幅名画
 
 1. 下载公有领域原图（Commons 请带 User-Agent、放慢速度）
 2. 切瓦片和缩略图：
@@ -43,7 +59,8 @@
 
 - 选择页只加载每幅一张 720×480 的缩略图（约 50–130KB，懒加载）
 - 展示页按「窗口高度（手卷）或宽度（立轴）× 设备像素比」挑最小够用的瓦片档位，只加载视口前后各半屏内的瓦片，更远的从 DOM 移除并释放；离开展示页或换画时全部释放，动画循环也停掉
-- 平移只改一个容器的 `transform: translate3d`，`requestAnimationFrame` 驱动，位置对齐到设备像素；不用 WebGL / 3D
+- 平移只改一个容器的 `transform: translate3d`，`requestAnimationFrame` 驱动，位置对齐到设备像素；名画不用 WebGL
+- 动态场景的脚本只在进入时才加载；限 30 帧、限制渲染像素数；页面隐藏或暂停时停止循环，离开时销毁画布并释放 WebGL 上下文
 - 全部瓦片约 70MB
 
 ## 截图
@@ -51,6 +68,16 @@
 线上页面，1920×1080 窗口，2 倍像素比：
 
 选择页 ![](screenshots/gallery.jpg)
+
+荷花锦鲤池，间隔 5 秒：
+![](screenshots/koi-1.jpg)
+![](screenshots/koi-2.jpg)
+
+碧水锦鲤：
+![](screenshots/koipond.jpg)
+
+像素锦鲤池：
+![](screenshots/nagomi.jpg)
 
 清明上河图（清院本），间隔 5 秒：
 ![](screenshots/qingming-1.jpg)
