@@ -1,6 +1,6 @@
 // 荷花锦鲤池：WebGL2 的 2D 场景，无第三方库、无外部素材，全部由代码绘制。
 // 每帧：焦散光纹→ 投影（低分辨率 + 模糊）→ 池底 → 锦鲤 → 水面浮物 → 池岸。
-// 池底、池岸、鱼身花纹、荷叶荷花只在开始和改窗口大小时画一次，存成纹理。
+// 池底、池岸、鱼身花纹、荷叶荷花、草叶图集只在开始和改窗口大小时画一次，存成纹理；草丛是静态顶点，随风摆动只在顶点着色器里算。
 // 坐标：世界单位，画面面积恒为 1600×1000，所以任何窗口比例下鱼和荷叶大小都合适。
 (() => {
 'use strict';
@@ -118,7 +118,7 @@ void main(){ vec4 t=texture(uFish,vUV); bool body=vUV.z<uBodies-.5;
   a*=mix(.90,.97,vD); o=vec4(c*a,a); }`;
 
 const FS_FISHBAKE = HEAD + NOISE + PROFILE + `in vec2 vP; out vec4 o;
-uniform int uKind; uniform vec3 uBase; uniform vec4 uSp[6]; uniform vec4 uSc[6]; uniform vec2 uPat; // uSp: 斑块 (沿身位置, 横向位置, 长半径, 宽半径)；uSc: 颜色 + 是否墨斑；uPat: 种子, 纵向银纹
+uniform int uKind; uniform vec3 uBase; uniform vec4 uSp[9]; uniform vec4 uSc[9]; uniform vec2 uPat; uniform vec4 uNet, uBelly; uniform vec3 uDorsal; // uSp: 斑块 (沿身位置, 横向位置, 长半径, 宽半径)；uSc: 颜色 + 是否墨斑；uPat: 种子, 纵向银纹；uNet: 鳞片网纹颜色 + 强度；uBelly: 腹侧颜色 + 强度；uDorsal: 背鳞颜色（x<0 为无）
 const float ASP=.128;                                        // 半宽 / 身长
 float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
 void main(){ vec2 uv=vP/uWorld; float u=uv.x, v=uv.y*2.-1.;
@@ -136,15 +136,22 @@ void main(){ vec2 uv=vP/uWorld; float u=uv.x, v=uv.y*2.-1.;
   // 银鳞鱼：沿身子的细长纹
   float st=fbm(vec2(u*2.6+uPat.x*3.,q*6.5)), ln=smoothstep(.16,.22,u)*(1.-smoothstep(.93,.99,u));
   c=mix(c,vec3(.63,.63,.55),uPat.y*ln*smoothstep(.50,.56,st)*.62); c=mix(c,vec3(.95,.97,.93),uPat.y*ln*(1.-smoothstep(.36,.41,st))*.6);
+  // 鳞片网纹（浅黄、黄金）：每片鳞中间深、边缘浅
+  vec2 sg=vec2(u*34.,y*5.2); float sd=min(length(fract(sg)-.5),length(fract(sg+.5)-.5)), body=smoothstep(.20,.27,u)*(1.-smoothstep(.90,.97,u));
+  c=mix(c,uNet.rgb,uNet.a*body*smoothstep(.30,.46,sd));
+  // 腹侧色带：从鳃后沿两侧到尾柄，边缘略有起伏
+  c=mix(c,uBelly.rgb,uBelly.a*smoothstep(.50,.56,abs(q)+wob*.55)*smoothstep(.05,.10,u)*(1.-smoothstep(.80,.90,u+wob*.2)));
   // 斑块：边缘干净的圆润色块；墨斑拉成几道笔触
-  for(int i=0;i<6;i++){ vec4 p=uSp[i]; if(p.z<=0.) continue; vec2 d=vec2(u-p.x,y-p.y)/p.zw; float r=length(d)+wob*.42, k;
+  for(int i=0;i<9;i++){ vec4 p=uSp[i]; if(p.z<=0.) continue; vec2 d=vec2(u-p.x,y-p.y)/p.zw; float r=length(d)+wob*.62+(fbm(vec2(u*24.,y*3.)+uPat.x*3.+float(i))-.48)*.55, k;
     if(uSc[i].w>.5){ float b=fbm(vec2(u*7.+uPat.x,y*8.)); k=(1.-smoothstep(.80,1.05,length(d)))*smoothstep(.40,.44,b+.10*(1.-r)); } else k=1.-smoothstep(.955,1.,r);
     c=mix(c,uSc[i].rgb*(.96+.10*vnoise(uv*vec2(60.,20.))),k); c*=1.-.16*k*smoothstep(.86,.97,r); }
   // 鳞片：极淡
-  vec2 sg=vec2(u*34.,y*5.2); float sd=min(length(fract(sg)-.5),length(fract(sg+.5)-.5)); c*=1.-.07*smoothstep(.38,.50,sd)*smoothstep(.22,.28,u)*(1.-smoothstep(.86,.97,u));
-  // 中脊一道灰带、两侧灰边，盖在花纹上
-  float band=(1.-smoothstep(.20,.25,abs(q)))*smoothstep(.02,.05,u); c=mix(c,vec3(.55,.63,.63),band*.46);
-  float rim=smoothstep(.70,.77,abs(q)); c=mix(c,vec3(.50,.585,.585),rim*.80);
+  c*=1.-.07*smoothstep(.38,.50,sd)*smoothstep(.22,.28,u)*(1.-smoothstep(.86,.97,u));
+  // 中脊一道暗带、两侧暗边：由体色压暗得到，花色不会被盖灰
+  float band=(1.-smoothstep(.20,.25,abs(q)))*smoothstep(.02,.05,u); c=mix(c,c*vec3(.66,.72,.75)+.02,band*.40);
+  float rim=smoothstep(.70,.77,abs(q)); c=mix(c,c*vec3(.60,.68,.69)+.015,rim*.80);
+  // 秋翠的背鳞：沿中脊一列深蓝大鳞
+  if(uDorsal.x>=0.){ float dl=length(vec2((fract(u*21.)-.5)/.44,y/mix(.20,.10,u))); c=mix(c,uDorsal*(.85+.35*smoothstep(.2,1.,dl)),(1.-smoothstep(.86,1.02,dl))*step(.238,u)*step(u,.905)); }
   c=mix(c,vec3(.95,.98,.96),(1.-smoothstep(.02,.05,abs(y)))*smoothstep(.76,.84,u)*(1.-smoothstep(.95,.98,u))*.75);
   // 鳃线、嘴、描边
   c*=1.-.42*(1.-smoothstep(.0035,.0075,abs(u-.222+.050*q*q)));
@@ -174,8 +181,13 @@ const VS_STONE = HEAD + `layout(location=0) in vec2 aL; layout(location=1) in ve
 void main(){ vL=aL*1.25; vS=aS; vR=aG.zw; vA=aA; vec2 q=vL*aG.zw; float c=cos(aA),s=sin(aA); vec2 p=aG.xy+vec2(c*q.x-s*q.y,s*q.x+c*q.y); gl_Position=vec4(p.x/uWorld.x*2.-1.,1.-p.y/uWorld.y*2.,0,1); }`;
 const FS_COPY = HEAD + `in vec2 vP; out vec4 o; uniform sampler2D uT; void main(){ o=texture(uT,vP/uWorld); }`;
 const VS_BANK = HEAD + `layout(location=0) in vec2 aP; out vec2 vP; void main(){ vP=aP; gl_Position=vec4(aP.x/uWorld.x*2.-1.,1.-aP.y/uWorld.y*2.,0,1); }`;
-const FS_BANK = HEAD + POND + `in vec2 vP; out vec4 o; uniform sampler2D uT; // 石头外侧的草随风轻摆
-void main(){ float f=pondF(vP); float m=smoothstep(1.10,1.22,f); vec2 p=vP+vec2(sin(uTime*.9+vP.x*.012+vP.y*.02)+.5*sin(uTime*1.7+vP.x*.04),.4*cos(uTime*.8+vP.x*.02))*1.7*m; vec2 u=p/uWorld; u.y=1.-u.y; o=texture(uT,u); }`;
+const FS_BANK = HEAD + `in vec2 vP; out vec4 o; uniform sampler2D uT; void main(){ vec2 u=vP/uWorld; u.y=1.-u.y; o=texture(uT,u); }`;
+// 草丛：根部不动，越往叶尖摆得越多；一阵阵的风从左往右扫过
+const VS_GRASS = HEAD + `layout(location=0) in vec2 aP; layout(location=1) in vec2 aR; layout(location=2) in vec2 aUV; layout(location=3) in vec4 aK; uniform float uShadow; out vec2 vUV; out float vT; // aP 相对根部, aR 根部, aK: 高度 0..1, 摆幅, 明暗, 相位
+void main(){ float t=uTime, w=dot(aR,vec2(.0052,.0021)), g=.55+.45*sin(t*.37-w*1.3), h=aK.x*aK.x*aK.y;
+  vec2 p=aR+aP+h*vec2(g*(.45+.75*sin(t*1.25-w*2.+aK.w))+.16*sin(t*2.9+aK.w*3.),.30*g*cos(t*1.05-w*2.+aK.w));
+  p+=uShadow*(vec2(2.,3.)+vec2(4.,7.)*aK.x); vUV=aUV; vT=aK.z; gl_Position=vec4(p.x/uWorld.x*2.-1.,1.-p.y/uWorld.y*2.,0,1); }`;
+const FS_GRASS = HEAD + `in vec2 vUV; in float vT; out vec4 o; uniform sampler2D uAtlas; uniform float uShadow; void main(){ vec4 t=texture(uAtlas,vUV); o=uShadow>.5?vec4(vec3(.02,.07,.05)*t.a,t.a)*.42:vec4(t.rgb*vT,t.a); }`;
 
 // ---------- Canvas 2D 一次性绘制：荷叶、荷花、花瓣、鱼食、闪光、草 ----------
 function paintAtlas() {
@@ -216,7 +228,46 @@ function paintAtlas() {
   return cv;
 }
 
-function blade(g, x, y, ang, len, w, bend, col) { const mx = x + Math.cos(ang) * len * .55, my = y + Math.sin(ang) * len * .55, ex = x + Math.cos(ang + bend) * len, ey = y + Math.sin(ang + bend) * len, nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w; g.fillStyle = col; g.beginPath(); g.moveTo(x + nx, y + ny); g.quadraticCurveTo(mx + nx * .8, my + ny * .8, ex, ey); g.quadraticCurveTo(mx - nx * .8, my - ny * .8, x - nx, y - ny); g.fill(); }
+// 一片草叶：沿弧线收尖，根暗尖亮，背光半边压暗，受光侧一道细高光。curl 为整片的弯曲角度
+function leaf(g, x, y, ang, len, w, curl, c, o = {}) {
+  const N = 14, L = [], M = [], Q = []; let px = x, py = y;
+  for (let i = 0; i <= N; i++) { const t = i / N, a = ang + curl * Math.pow(t, 1.5), k = w * Math.min(1, .55 + t * (o.wide || 1.6)) * (1 - Math.pow(t, o.tip || 2.4)), nx = -Math.sin(a) * k, ny = Math.cos(a) * k; L.push([px + nx, py + ny]); Q.push([px - nx, py - ny]); M.push([px, py, nx, ny]); px += Math.cos(a) * len / N; py += Math.sin(a) * len / N; }
+  const poly = (A, B) => { g.beginPath(); A.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); for (let i = N; i >= 0; i--) g.lineTo(B[i][0], B[i][1]); g.closePath(); };
+  const gr = g.createLinearGradient(x, y, M[N][0], M[N][1]); gr.addColorStop(0, c[0]); gr.addColorStop(.45, c[1]); gr.addColorStop(1, c[2]);
+  poly(L, Q); g.fillStyle = gr; g.fill();
+  const lit = M[N >> 1][2] * -.6 + M[N >> 1][3] * -.8 > 0 ? 1 : -1; poly(lit > 0 ? Q : L, M); g.fillStyle = 'rgba(8,34,20,.24)'; g.fill();
+  const line = (off, a, b, col, lw) => { g.beginPath(); for (let i = a; i <= b; i++) { const m = M[i], X = m[0] + m[2] * off, Y = m[1] + m[3] * off; i > a ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.stroke(); };
+  if (o.vein) line(0, 1, N - 2, o.vein, Math.max(1.2, w * .22));
+  line(lit * .5, 3, N - 3, `rgba(226,240,168,${o.hl ?? .38})`, Math.max(.9, w * .26));
+}
+// [根, 中, 尖]：从墨绿到黄绿
+const GREENS = [['#17351f', '#2b5a30', '#477c3c'], ['#1a3d22', '#357038', '#5f9845'], ['#1f4422', '#47803a', '#86b050'], ['#26471f', '#5d8f3d', '#a5c05c'], ['#183a2a', '#2f6b4a', '#5e9c6c'], ['#2c4620', '#71893e', '#c0bd6a']];
+// 草叶图集 8×4 格，每格 256，根在格子底边中央。0-7 细长草丛，8-10 宽叶，11-13 穗草，14-15 矮草，16-19 蕨叶，20-25 垂叶，31 石灯笼
+function paintGrassAtlas() {
+  const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1024; const g = cv.getContext('2d'), r = rng(411), n1 = (a, b) => a + r() * (b - a);
+  const cell = (i, f) => { g.save(); g.beginPath(); g.rect((i % 8) * 256 + 3, (i >> 3) * 256 + 3, 250, 250); g.clip(); g.translate((i % 8) * 256 + 128, (i >> 3) * 256 + 246); f(); g.restore(); };
+  const UP = -Math.PI / 2, near = (k, d) => GREENS[clamp(k + (r() * 2 | 0) - d, 0, 3)];
+  // 后排暗而矮，前排亮而长；外侧的叶子往外弯
+  const tuft = (n, k, len, w, fan, curl, o) => { for (let i = 0; i < n; i++) { const back = i < n * .45, s = (r() + r() - 1), l = len * n1(.55, 1) * (1 - .25 * Math.abs(s)) * (back ? .85 : 1); leaf(g, s * 15, 0, UP + s * fan, l, w * n1(.75, 1.1), s * curl + n1(-.22, .22), Array.isArray(k) ? k : near(k, back ? 1 : 0), o); } };
+  for (let i = 0; i < 8; i++) cell(i, () => tuft(13 + (i % 3) * 3, i < 6 ? 1 + i % 3 : GREENS[i === 6 ? 4 : 5], 205 - (i % 4) * 14, 4.6, .52 + (i % 3) * .1, .95));
+  for (let i = 0; i < 3; i++) cell(8 + i, () => tuft(9, [GREENS[4], GREENS[1], GREENS[2]][i], 185, 9.5, .72, .95, { wide: 2.4, tip: 3, vein: i ? 'rgba(206,226,150,.30)' : 'rgba(216,232,196,.55)', hl: .24 }));
+  for (let i = 0; i < 3; i++) cell(11 + i, () => { tuft(11, 1 + i % 2, 140, 4.2, .6, .9);
+    for (let j = 0; j < 4 + i; j++) { const s = n1(-.8, .8), c = s * .7 + n1(-.12, .12), len = n1(165, 205), a0 = UP + s * .26; leaf(g, s * 8, 0, a0, len, 1.7, c, GREENS[3], { hl: .2, tip: 6 });
+      let x = s * 8, y = 0; for (let q = 0; q < 40; q++) { const t = q / 40, a = a0 + c * Math.pow(t, 1.5); x += Math.cos(a) * len / 40; y += Math.sin(a) * len / 40; if (t > .72) { const u = (t - .72) / .28, z = 7.5 * Math.sin(Math.PI * (.12 + u * .80)); for (const sd of [-1, 1]) { g.fillStyle = sd < 0 ? '#d3c98a' : '#a59a5a'; g.beginPath(); g.ellipse(x + Math.cos(a + sd * 1.3) * z * .55, y + Math.sin(a + sd * 1.3) * z * .55, z * .72, 2.3, a + sd * .5, 0, TAU); g.fill(); } } } } });
+  for (let i = 0; i < 2; i++) cell(14 + i, () => tuft(15, 2 + i, 130, 4.4, 1.0, .7));
+  // 蕨：弯茎 + 两排由长到短的尖小叶
+  for (let i = 0; i < 4; i++) cell(16 + i, () => { const c = [['#1a3f24', '#33713a', '#5c9a4c'], GREENS[1], GREENS[2], ['#1b4128', '#38774a', '#69a35f']][i], N = 25, len = 232, bend = [.5, -.45, .3, -.65][i]; let x = 0, y = 0; const P = []; for (let j = 0; j <= N; j++) { const t = j / N, a = UP - bend * .35 + bend * Math.pow(t, 1.3); P.push([x, y, a, t]); x += Math.cos(a) * len / N; y += Math.sin(a) * len / N; }
+    for (const [px, py, a, t] of P) { if (t < .10) continue; const l = 50 * Math.pow(Math.sin(Math.PI * Math.min(1, .20 + t * .78)), .9) + 5; for (const sd of [-1, 1]) leaf(g, px, py, a + sd * (1.12 - t * .35), l, 4.2 - t * 1.6, -sd * .42, sd < 0 ? [c[1], c[1], c[2]] : [c[0], c[1], c[1]], { wide: 4, tip: 2, hl: .26 }); }
+    g.strokeStyle = c[0]; g.lineCap = 'round'; for (let j = 0; j < N; j++) { g.lineWidth = 4.6 * (1 - j / N) + 1; g.beginPath(); g.moveTo(P[j][0], P[j][1]); g.lineTo(P[j + 1][0], P[j + 1][1]); g.stroke(); } });
+  // 垂叶：细长叶伸出去再分向两边垂下，给池边用
+  for (let i = 0; i < 6; i++) cell(20 + i, () => { const n = 10 + i % 3 * 2; for (let j = 0; j < n; j++) { const s = ((j + .5) / n * 2 - 1) * (j % 2 ? 1 : -1) * n1(.7, 1), back = j < n * .4; leaf(g, s * 16, 0, UP + s * .42, 218 * n1(.62, 1) * (1 - .16 * Math.abs(s)), 5 * n1(.8, 1.15), s * 1.25 + n1(-.3, .3), near(1 + i % 3, back ? 1 : 0), { wide: 2, hl: .44 }); } });
+  // 石灯笼：俯视的八角顶（112 像素 = 45 单位）
+  cell(31, () => { g.translate(0, -118); g.scale(1.7, 1.7); const R0 = 45, sh = g.createRadialGradient(9, 13, R0 * .7, 9, 13, R0 * 1.28); sh.addColorStop(0, 'rgba(12,24,14,.62)'); sh.addColorStop(1, 'rgba(12,24,14,0)'); g.fillStyle = sh; g.fillRect(-80, -80, 160, 160);
+    const pt = i => { const a = (i + .5) / 8 * TAU; return [Math.cos(a) * R0, Math.sin(a) * R0]; }; g.lineJoin = 'round';
+    for (let i = 0; i < 8; i++) { const a = (i + 1) / 8 * TAU, l = .5 + .5 * Math.cos(a - 3.93), p = pt(i), q = pt(i + 1); g.fillStyle = `rgb(${112 + 50 * l | 0},${105 + 47 * l | 0},${90 + 42 * l | 0})`; g.beginPath(); g.moveTo(0, 0); g.lineTo(...p); g.lineTo(...q); g.closePath(); g.fill(); g.strokeStyle = 'rgba(66,60,50,.85)'; g.lineWidth = 1.8; g.stroke(); }
+    g.fillStyle = '#a59b87'; g.beginPath(); g.arc(0, 0, 9.5, 0, TAU); g.fill(); g.stroke(); });
+  return cv;
+}
 
 function create(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
@@ -235,7 +286,7 @@ function create(canvas) {
   const vao = (stride, attrs, buf, idx) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, buf); let o = 0; attrs.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, o * 4); o += n; }); if (idx) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bindVertexArray(null); return v; };
   const canvasTex = (cv, mip) => { const t = tex(cv.width, cv.height, gl.RGBA8, mip); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, cv); if (mip) gl.generateMipmap(gl.TEXTURE_2D); cv.width = cv.height = 0; return t; };
 
-  const P = { caus: prog(VS_FULL, FS_CAUS), blur: prog(VS_FULL, FS_BLUR), floor: prog(VS_FULL, FS_FLOOR), fish: prog(VS_FISH, FS_FISH), spr: prog(VS_SPR, FS_SPR), bank: prog(VS_BANK, FS_BANK) };
+  const P = { caus: prog(VS_FULL, FS_CAUS), blur: prog(VS_FULL, FS_BLUR), floor: prog(VS_FULL, FS_FLOOR), fish: prog(VS_FISH, FS_FISH), spr: prog(VS_SPR, FS_SPR), bank: prog(VS_BANK, FS_BANK), grass: prog(VS_GRASS, FS_GRASS) };
   const empty = gl.createVertexArray();
   const ripBuf = new Float32Array(40), ripples = [];
 
@@ -246,17 +297,17 @@ function create(canvas) {
   // ---------- 锦鲤 ----------
   const V = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
   // base 底色, L 身长, seed 种子, silver 银纹, sp 斑块 [沿身位置, 横向位置, 长半径, 宽半径, 颜色, 墨斑?]
-  const RED = '#d6532f', TAN = '#c48f45', GOLD = '#d3b04e', ORANGE = '#dd9a3c', INK = '#262b2d', WHITE = '#dfe6dc', head = c => [.115, 0, .098, .60, c];
+  const RED = '#d6532f', TAN = '#c48f45', GOLD = '#d3b04e', ORANGE = '#e8842f', INK = '#262b2d', WHITE = '#e4eae0', PALE = '#cfdcdc', head = c => [.115, 0, .098, .60, c];
   const KINDS = [
-    { base: WHITE, L: 208, seed: 1.3, silver: 0, sp: [head(RED), [.47, .12, .125, .66, RED], [.735, -.05, .085, .52, RED], [.89, 0, .055, .17, TAN]] },   // 红白
-    { base: WHITE, L: 238, seed: 6.6, silver: 1, sp: [[.115, 0, .075, .48, GOLD]] },                                                                       // 银鳞金头
-    { base: WHITE, L: 190, seed: 7.7, silver: 0, sp: [head(RED), [.42, .02, .115, .60, RED], [.68, .08, .095, .42, RED], [.88, 0, .05, .16, TAN]] },
-    { base: WHITE, L: 212, seed: 4.1, silver: 0, sp: [head(ORANGE), [.46, .02, .115, .56, RED], [.80, 0, .10, .26, TAN], [.55, -.18, .24, .42, INK, 1]] },  // 三色
-    { base: WHITE, L: 214, seed: 3.2, silver: 1, sp: [[.115, 0, .08, .50, GOLD]] },
-    { base: WHITE, L: 186, seed: 5.0, silver: 0, sp: [head(RED), [.36, -.10, .075, .52, RED], [.60, .06, .110, .52, RED]] },
-    { base: WHITE, L: 226, seed: 9.4, silver: 1, sp: [[.115, 0, .08, .50, GOLD]] },
-    { base: WHITE, L: 172, seed: 2.2, silver: 0, sp: [head(ORANGE), [.50, 0, .15, .58, ORANGE], [.80, 0, .07, .30, RED]] },
-  ].map(k => ({ ...k, fin: '#dfeae4' }));
+    { name: '红白', base: WHITE, L: 212, seed: 1.3, sp: [head(RED), [.47, .12, .125, .66, RED], [.735, -.05, .085, .52, RED]] },
+    { name: '山吹黄金', base: '#efbf3a', L: 232, seed: 6.6, net: ['#fbe08a', .55], fin: '#f7dc8c' },
+    { name: '昭和三色', base: INK, L: 216, seed: 7.7, fin: '#c3cccb', sp: [[.105, .22, .095, .52, RED], [.255, -.62, .120, .50, WHITE], [.40, .34, .150, .62, RED], [.52, -.62, .110, .46, WHITE], [.60, .52, .070, .34, WHITE], [.70, -.02, .070, .40, RED], [.86, .10, .055, .34, WHITE]] },
+    { name: '大正三色', base: WHITE, L: 206, seed: 4.1, sp: [[.125, .02, .085, .56, RED], [.43, -.12, .120, .62, RED], [.70, .10, .085, .46, RED], [.300, .52, .050, .26, INK], [.520, .34, .075, .24, INK], [.590, -.52, .050, .22, INK], [.815, -.12, .050, .16, INK]] },
+    { name: '浅黄', base: '#54758f', L: 222, seed: 3.2, net: ['#a9c3d0', .80], belly: ['#d8653a', 1], fin: '#ecc3a6', sp: [[.09, 0, .125, .62, PALE]] },
+    { name: '橙黄金', base: ORANGE, L: 188, seed: 5.0, net: ['#f8b465', .50], fin: '#f6c796' },
+    { name: '白写', base: WHITE, L: 220, seed: 9.4, sp: [[.075, -.34, .075, .46, INK], [.285, .30, .085, .62, INK], [.475, -.34, .095, .60, INK], [.665, .22, .075, .56, INK], [.845, -.05, .050, .52, INK]] },
+    { name: '秋翠', base: '#a9c8d6', L: 194, seed: 2.2, belly: ['#e07a48', 1], dorsal: '#27425c', fin: '#efd0b8', sp: [[.09, 0, .12, .70, '#dbe6e4']] },
+  ].map(k => ({ silver: 0, sp: [], net: [WHITE, 0], belly: [WHITE, 0], fin: '#dfeae4', ...k }));
   const NF = KINDS.length, J = 24, SPAN = 1.36;                    // 关节数；链条覆盖鱼身 0..1 和尾鳍 1..1.36
   const FW = 512, FH = 192;
   let fishTex;
@@ -265,7 +316,7 @@ function create(canvas) {
     const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, FW, FH); gl.disable(gl.BLEND); gl.bindVertexArray(empty);
     // 全屏三角形 y 朝下，纹理 v 朝上：鱼左右对称，翻转无影响
     const u = use(bp, 1, 1);
-    for (let i = 0; i < NF + 2; i++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, fishTex, 0, i); const k = KINDS[Math.min(i, NF - 1)]; gl.uniform1i(u.uKind, i < NF ? 0 : i - NF + 1); gl.uniform3fv(u.uBase, V(k.base)); const sp = new Float32Array(24), sc = new Float32Array(24); k.sp.forEach((p, j) => { sp.set(p.slice(0, 4), j * 4); sc.set([...V(p[4]), p[5] || 0], j * 4); }); gl.uniform4fv(u.uSp, sp); gl.uniform4fv(u.uSc, sc); gl.uniform2f(u.uPat, k.seed, k.silver); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    for (let i = 0; i < NF + 2; i++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, fishTex, 0, i); const k = KINDS[Math.min(i, NF - 1)]; gl.uniform1i(u.uKind, i < NF ? 0 : i - NF + 1); gl.uniform3fv(u.uBase, V(k.base)); const sp = new Float32Array(36), sc = new Float32Array(36); k.sp.forEach((p, j) => { sp.set(p.slice(0, 4), j * 4); sc.set([...V(p[4]), p[5] || 0], j * 4); }); gl.uniform4fv(u.uSp, sp); gl.uniform4fv(u.uSc, sc); gl.uniform2f(u.uPat, k.seed, k.silver); gl.uniform4f(u.uNet, ...V(k.net[0]), k.net[1]); gl.uniform4f(u.uBelly, ...V(k.belly[0]), k.belly[1]); gl.uniform3fv(u.uDorsal, k.dorsal ? V(k.dorsal) : [-1, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, fishTex); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.deleteFramebuffer(f); gl.deleteProgram(bp.p); progs.pop();
   }
 
@@ -356,34 +407,45 @@ function create(canvas) {
   const big = (i, x, y, r, a, al, lit, sh) => spr(x, y, r * 256 / 236, a, (i % 4) * 512, (i >> 2) * 512, 512, al, 0, lit, sh);
   const little = (i, x, y, r, a, al, glow, sh) => spr(x, y, r, a, 1536 + (i % 4) * 128, 512 + (i >> 2) * 128, 128, al, glow, 0, sh);
 
-  let atlas = canvasTex(paintAtlas(), true); bakeFish();
+  let atlas = canvasTex(paintAtlas(), true), grassTex = canvasTex(paintGrassAtlas(), true); bakeFish();
 
   // ---------- 随窗口尺寸重建的资源 ----------
   let S = null;
-  function freeSized() { if (!S) return; for (const t of S.tex) gl.deleteTexture(t); for (const f of S.fbo) gl.deleteFramebuffer(f); for (const b of S.buf) gl.deleteBuffer(b); gl.deleteVertexArray(S.bankVAO); S = null; }
+  function freeSized() { if (!S) return; for (const t of S.tex) gl.deleteTexture(t); for (const f of S.fbo) gl.deleteFramebuffer(f); for (const b of S.buf) gl.deleteBuffer(b); gl.deleteVertexArray(S.bankVAO); gl.deleteVertexArray(S.grassVAO); S = null; }
 
-  function paintGrass(front) {
-    const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph; const g = cv.getContext('2d'); g.scale(pw / W, ph / H); const r = rng(front ? 91 : 90);
+  // 池岸外到岸线的距离（世界单位）和指向池心的方向
+  const shore = (x, y) => { const f = pondF(x, y), gx = pondF(x + 2, y) - pondF(x - 2, y), gy = pondF(x, y + 2) - pondF(x, y - 2), l = Math.hypot(gx, gy) + 1e-9; return [(f - 1) * 4 / l, -gx / l, -gy / l]; };
+  // 地面：苔土底色 + 深浅斑块 + 一层贴地短草（静态，和石头一起烘焙）
+  function paintGround() {
+    const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph; const g = cv.getContext('2d'); g.scale(pw / W, ph / H); const r = rng(90);
     const outside = m => { for (let k = 0; k < 60; k++) { const x = r() * (W + 40) - 20, y = r() * (H + 40) - 20, f = pondF(x, y); if (f > m) return [x, y, f]; } return null; };
-    if (!front) {
-      g.fillStyle = '#2b4424'; g.beginPath(); g.rect(-5, -5, W + 10, H + 10); for (let i = 0; i <= 180; i++) { const a = -i / 180 * TAU, d = pondR(a) * 1.006; g.lineTo(W / 2 + Math.cos(a) * d, H / 2 + Math.sin(a) * d); } g.fill('evenodd');
-      for (let i = 0; i < 260; i++) { const p = outside(1.02); if (!p) break; const s = 16 + r() * 50, b = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], s); const l = r(); b.addColorStop(0, l > .55 ? 'rgba(74,104,40,.20)' : l > .25 ? 'rgba(14,32,18,.28)' : 'rgba(92,80,46,.16)'); b.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = b; g.fillRect(p[0] - s, p[1] - s, s * 2, s * 2); } g.globalCompositeOperation = 'source-over';
-    }
-    const pal = ['#2f5a2a', '#3d6e2e', '#4d8035', '#5f9139', '#6f9c42', '#84ad4c'];
-    const n = front ? 40 : 190;
-    const ps = []; for (let i = 0; i < n; i++) { const p = outside(front ? 1.13 : 1.05); if (p) ps.push(p); } ps.sort((a, b) => a[1] - b[1]);
-    for (const [x, y, f] of ps) { const k = 5 + (r() * 4 | 0), sc = .62 + r() * .5, tone = (front ? 2 : 0) + r() * 3 | 0; for (let i = 0; i < k; i++) { const a = -Math.PI / 2 + (i / (k - 1) - .5) * 1.25 + (r() - .5) * .22; blade(g, x + (r() - .5) * 6, y, a, (24 + r() * 24) * sc, 1.9 * sc, (r() - .5) * .25 + Math.cos(a) * .22, pal[Math.min(5, tone + (r() * 2 | 0))]); } }
-    // 蕨：直茎 + 两排短小叶
-    const frond = (x, y, a, len, col) => { const N = 11, bend = (r() - .5) * .035; let px = x, py = y, an = a; g.strokeStyle = col; g.lineCap = 'round'; for (let i = 1; i <= N; i++) { const t = i / N, nx = px + Math.cos(an) * len / N, ny = py + Math.sin(an) * len / N; g.lineWidth = 2.6 * (1 - t) + 1.1; g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke(); const ll = len * .17 * Math.sin(Math.PI * Math.min(1, .18 + t * .80)) + 2; g.lineWidth = 2.1 - t * .6; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(nx, ny); g.lineTo(nx + Math.cos(an + sd * 1.0) * ll, ny + Math.sin(an + sd * 1.0) * ll); g.stroke(); } px = nx; py = ny; an += bend; } };
-    if (front) {
-      for (const [x, y, n2, l, col] of [[104, 98, 6, 72, '#2f6a35'], [58, 36, 9, 82, '#4a8a3e'], [W - 48, 22, 9, 74, '#2d6233'], [18, H - 42, 7, 66, '#2f6a35'], [W * .176, H + 4, 7, 62, '#317038'], [W - 30, H - 26, 8, 62, '#3f7d3a']]) for (let i = 0; i < n2; i++) frond(x, y, i / n2 * TAU + r() * .35, l * (.78 + r() * .3), col);
-      // 石灯笼：俯视的八角顶
-      const x = 52, y = 128, R0 = 45, sh = g.createRadialGradient(x + 9, y + 13, R0 * .7, x + 9, y + 13, R0 * 1.28); sh.addColorStop(0, 'rgba(12,24,14,.62)'); sh.addColorStop(1, 'rgba(12,24,14,0)'); g.fillStyle = sh; g.fillRect(x - 60, y - 60, 140, 140);
-      const pt = i => { const a = (i + .5) / 8 * TAU; return [x + Math.cos(a) * R0, y + Math.sin(a) * R0]; }; g.lineJoin = 'round';
-      for (let i = 0; i < 8; i++) { const a = (i + 1) / 8 * TAU, l = .5 + .5 * Math.cos(a - 3.93), p = pt(i), q = pt(i + 1); g.fillStyle = `rgb(${112 + 50 * l | 0},${105 + 47 * l | 0},${90 + 42 * l | 0})`; g.beginPath(); g.moveTo(x, y); g.lineTo(...p); g.lineTo(...q); g.closePath(); g.fill(); g.strokeStyle = 'rgba(66,60,50,.85)'; g.lineWidth = 1.8; g.stroke(); }
-      g.fillStyle = '#a59b87'; g.beginPath(); g.arc(x, y, 9.5, 0, TAU); g.fill(); g.stroke();
-    }
+    g.fillStyle = '#28431f'; g.beginPath(); g.rect(-5, -5, W + 10, H + 10); for (let i = 0; i <= 180; i++) { const a = -i / 180 * TAU, d = pondR(a) * 1.006; g.lineTo(W / 2 + Math.cos(a) * d, H / 2 + Math.sin(a) * d); } g.fill('evenodd'); g.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 300; i++) { const p = outside(1.02); if (!p) break; const s = 18 + r() * 60, b = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], s), l = r(); b.addColorStop(0, l > .55 ? 'rgba(86,120,46,.24)' : l > .2 ? 'rgba(12,32,18,.30)' : 'rgba(96,82,46,.18)'); b.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = b; g.fillRect(p[0] - s, p[1] - s, s * 2, s * 2); }
+    const ps = []; for (let i = 0; i < 2600; i++) { const p = outside(1.03); if (p) ps.push(p); } ps.sort((a, b) => a[1] - b[1]);
+    const col = ['rgba(28,62,32,.8)', 'rgba(46,88,42,.75)', 'rgba(66,110,48,.65)', 'rgba(98,136,58,.5)']; g.lineCap = 'round';
+    for (const [x, y] of ps) { const a = -Math.PI / 2 + (r() - .5) * 1.5, l = 7 + r() * 11, b = (r() - .5) * 8; g.strokeStyle = col[Math.min(3, r() * r() * 5 | 0)]; g.lineWidth = 1 + r() * .9; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * .5, y + Math.sin(a) * l * .5, x + Math.cos(a) * l + b, y + Math.sin(a) * l + 1); g.stroke(); }
     return cv;
+  }
+  // 摆放草丛：疏密由低频噪声决定，留出空地；返回静态顶点
+  function plantGrass() {
+    const r = rng(117), L = [], UP = -Math.PI / 2, LX = 52, LY = 128, n2 = (x, y) => Math.sin(x * .0113 + 1.7) * Math.cos(y * .0137 + .6) + .6 * Math.sin(x * .027 - y * .021);
+    const add = (c, x, y, s, a, sway, tone, z = y) => { const tx = x + Math.cos(a) * s * .55, ty = y + Math.sin(a) * s * .55; if (tx < -s || tx > W + s || ty < -s || ty > H + s) return; L.push({ c, x, y, s, a, sway, tone, z, fl: r() < .5 ? -1 : 1, ph: r() * 2.4 }); };
+    const lantern = (x, y, m) => Math.hypot(x - LX, y - LY) < m;
+    // 蕨丛：几片蕨叶从一点向四周散开
+    const ferns = [[70, 34, 9, 104, 2], [128, 92, 6, 84, 0], [W - 52, 30, 9, 98, 0], [W - 26, H - 34, 8, 88, 1], [26, H - 40, 8, 94, 3]];
+    for (const [x, y, n, s, k] of ferns) for (let i = 0; i < n; i++) { const a = i / n * TAU + r() * .4; add(16 + (k + (i % 3 ? 0 : 1)) % 4, x, y, s * (.76 + r() * .3), a, 2.6, .82 + .22 * (.5 - .5 * Math.sin(a)) + r() * .08, y - 30 + (i % 2) * 6); }
+    // 主体：细草为主，夹杂宽叶、穗草、矮草
+    const area = 1100; for (let i = 0; i < area; i++) { const x = r() * (W + 60) - 30, y = r() * (H + 90) - 20, d = shore(x, y)[0], dn = n2(x, y), q = r(), v = r(); if (d < 50 || dn < -1.15 + q * 1.5 || lantern(x, y - 20, 74) || ferns.some(f => Math.hypot(f[0] - x, f[1] - y) < 46) || L.some(o => Math.hypot(o.x - x, (o.y - y) * 1.5) < 21)) continue;
+      const c = v < .56 ? r() * 8 | 0 : v < .70 ? 8 + (r() * 3 | 0) : v < .79 ? 11 + (r() * 3 | 0) : 14 + (r() * 2 | 0), s = (c > 13 ? 52 : c > 10 ? 96 : c > 7 ? 76 : 82) * (.72 + r() * .5); add(c, x, y, s, UP + (r() - .5) * .3, s * .075, .78 + r() * .30 + dn * .06); }
+    // 池边：几簇垂叶从石头后面探出来，朝水面弯；一簇一簇的，中间留空
+    for (let i = 0; i < 15; i++) { const a0 = (i + .15 + r() * .7) / 15 * TAU, m = 1 + (r() * 3 | 0); for (let j = 0; j < m; j++) { const a = a0 + (j - (m - 1) / 2) * .055, R0 = pondR(a); let x = W / 2 + Math.cos(a) * R0, y = H / 2 + Math.sin(a) * R0; const n = shore(x, y), o = 54 + r() * 10; x -= n[1] * o; y -= n[2] * o; if (lantern(x, y, 100)) continue;
+        const inw = Math.atan2(n[2], n[1]), s = 92 + r() * 28; add(20 + (r() * 6 | 0), x, y, s, inw + (r() - .5) * .7 + wrap(UP - inw) * .16, s * .085, .86 + r() * .22, y + 40); } }
+    L.sort((a, b) => a.z - b.z); L.push({ c: 31, x: LX, y: LY + 118 / 1.7, s: 256 / 1.7, a: UP, sway: 0, tone: 1, fl: 1, ph: 0 });
+    const SEG = 4, VN = 10, d = new Float32Array(L.length * SEG * 6 * VN); let o = 0;
+    for (const q of L) { const ux = Math.cos(q.a), uy = Math.sin(q.a), s = q.s, cx = (q.c % 8) * 256, cy = (q.c >> 3) * 256;   // 根在格子底边上方 10 像素
+      const put = (sx, h) => { const X = sx * s * .5 * q.fl, Y = h * s - s * 10 / 256; d.set([-uy * X + ux * Y, ux * X + uy * Y, q.x, q.y, (cx + 128 + sx * 127) / 2048, (cy + 255.5 - h * 255) / 1024, h, q.sway, q.tone, q.ph], o); o += VN; };
+      for (let i = 0; i < SEG; i++) { const a = i / SEG, b = (i + 1) / SEG; put(-1, a); put(1, a); put(-1, b); put(1, a); put(1, b); put(-1, b); } }
+    return { data: d, n: o / VN, vn: VN, count: L.length };
   }
 
   function stones() {
@@ -413,13 +475,15 @@ function create(canvas) {
     const buf = (t, d) => { const b = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.STATIC_DRAW); S.buf.push(b); return b; };
     // 池底
     const fb = prog(VS_FULL, FS_FLOORBAKE); gl.bindFramebuffer(gl.FRAMEBUFFER, S.floorF); gl.viewport(0, 0, FW2, FH2); gl.disable(gl.BLEND); use(fb); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteProgram(fb.p); progs.pop();
-    // 池岸：土和草 → 石头 → 前景草和蕨
+    // 池岸：地面短草 → 石头 → 草丛的影子；草丛本身每帧画（只有一次静态绘制调用）
     const cp = prog(VS_FULL, FS_COPY), sp = prog(VS_STONE, FS_STONE); gl.bindFramebuffer(gl.FRAMEBUFFER, S.bankF); gl.viewport(0, 0, pw, ph); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const layer = front => { const t = canvasTex(paintGrass(front)); const u = use(cp); bind(0, u.uT, t); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteTexture(t); };
-    layer(false);
+    const layer = cv => { const t = canvasTex(cv); const u = use(cp); bind(0, u.uT, t); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteTexture(t); };
+    layer(paintGround());
     const st = stones(), sd = new Float32Array(st.length * 2 * 6 * 11); let o = 0; for (const s of st) for (const shd of [1, 0]) for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]]) { sd.set([qx, qy, s[0] - shd * s[8][0] * 10 + shd * 3, s[1] - shd * s[8][1] * 10 + shd * 4, s[2], s[3], s[5], s[6], s[7], shd, s[4]], o); o += 11; }
     const sb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, sb); gl.bufferData(gl.ARRAY_BUFFER, sd, gl.STATIC_DRAW); const sva = vao(11, [2, 4, 4, 1], sb); use(sp); gl.bindVertexArray(sva); gl.drawArrays(gl.TRIANGLES, 0, sd.length / 11); gl.deleteVertexArray(sva); gl.deleteBuffer(sb);
-    layer(true); gl.deleteProgram(cp.p); gl.deleteProgram(sp.p); progs.length -= 2;
+    const gd = plantGrass(); S.grassVAO = vao(gd.vn, [2, 2, 2, 4], buf(gl.ARRAY_BUFFER, gd.data)); S.grassN = gd.n; S.tufts = gd.count;
+    const gu = use(P.grass); gl.uniform1f(gu.uShadow, 1); bind(1, gu.uAtlas, grassTex); gl.bindVertexArray(S.grassVAO); gl.drawArrays(gl.TRIANGLES, 0, S.grassN - 24);
+    gl.deleteProgram(cp.p); gl.deleteProgram(sp.p); progs.length -= 2;
     // 只画有岸的格子，省掉池心的填充
     const cells = [], GX = 28, GY = 18; for (let y = 0; y < GY; y++) for (let x = 0; x < GX; x++) { let hit = false; for (let a = 0; a <= 4 && !hit; a++) for (let b = 0; b <= 4; b++) if (pondF((x + a / 4) * W / GX, (y + b / 4) * H / GY) > .86) { hit = true; break; } if (hit) { const x0 = x * W / GX, x1 = (x + 1) * W / GX, y0 = y * H / GY, y1 = (y + 1) * H / GY; cells.push(x0, y0, x1, y0, x0, y1, x1, y0, x1, y1, x0, y1); } }
     S.bankVAO = vao(2, [2], buf(gl.ARRAY_BUFFER, new Float32Array(cells))); S.bankN = cells.length / 2;
@@ -464,7 +528,8 @@ function create(canvas) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     u = use(P.fish); gl.uniform1f(u.uShadow, 0); gl.uniform1f(u.uBodies, NF); bind(0, u.uFish, fishTex, gl.TEXTURE_2D_ARRAY); bind(2, u.uCaus, S.caus); bind(3, u.uSh, S.sh); gl.bindVertexArray(fishVAO); gl.drawElements(gl.TRIANGLES, ni, gl.UNSIGNED_SHORT, 0);
     u = use(P.spr); gl.uniform1f(u.uShadow, 0); bind(1, u.uAtlas, atlas); gl.bindVertexArray(sprVAO); gl.drawArrays(gl.TRIANGLES, 0, sn * 6);
-    u = use(P.bank); bind(1, u.uT, S.bank); gl.bindVertexArray(S.bankVAO); gl.drawArrays(gl.TRIANGLES, 0, S.bankN); gl.bindVertexArray(null);
+    u = use(P.bank); bind(1, u.uT, S.bank); gl.bindVertexArray(S.bankVAO); gl.drawArrays(gl.TRIANGLES, 0, S.bankN);
+    u = use(P.grass); gl.uniform1f(u.uShadow, 0); bind(1, u.uAtlas, grassTex); gl.bindVertexArray(S.grassVAO); gl.drawArrays(gl.TRIANGLES, 0, S.grassN); gl.bindVertexArray(null);
   }
 
   function tick(t) {
@@ -489,8 +554,8 @@ function create(canvas) {
     resize() { if (dead) return; const ow = W, oh = H; build(); const sx = W / ow, sy = H / oh; for (const f of fish) { const nx = f.x * sx, ny = f.y * sy; for (let j = 0; j < J; j++) { f.px[j] += nx - f.x; f.py[j] += ny - f.y; } f.x = nx; f.y = ny; } for (const p of [...petals, ...food]) { p.x *= sx; p.y *= sy; } for (const p of pads) { p.x0 *= sx; p.y0 *= sy; } lure = null; update(0); draw(); },
     // 点击水面：涟漪 + 几粒鱼食，附近的鱼游过来
     tap(cx, cy) { const b = canvas.getBoundingClientRect(), x = (cx - b.left) / b.width * W, y = (cy - b.top) / b.height * H; if (pondF(x, y) > .93) return; addRipple(x, y, 1); if (food.length < 80) scatter(x, y, 6, 34); lure = { x, y, t: 0, life: 12 }; for (const f of fish) f.full = 0; },
-    stats() { return { frames, cpuMsPerFrame: cpuMs / Math.max(1, frames), pixels: [pw, ph], fish: fish.map(f => [f.x | 0, f.y | 0, +pondF(f.x, f.y).toFixed(2)]) }; },
-    destroy() { dead = true; halt(); document.removeEventListener('visibilitychange', onVis); canvas.removeEventListener('webglcontextlost', onLost); freeSized(); gl.deleteTexture(atlas); gl.deleteTexture(fishTex); gl.deleteBuffer(fvb); gl.deleteBuffer(fib); gl.deleteBuffer(svb); for (const p of progs) gl.deleteProgram(p.p); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.width = canvas.height = 1; },
+    stats() { return { frames, cpuMsPerFrame: cpuMs / Math.max(1, frames), pixels: [pw, ph], tufts: S.tufts, fish: fish.map(f => [f.x | 0, f.y | 0, +pondF(f.x, f.y).toFixed(2)]) }; },
+    destroy() { dead = true; halt(); document.removeEventListener('visibilitychange', onVis); canvas.removeEventListener('webglcontextlost', onLost); freeSized(); gl.deleteTexture(atlas); gl.deleteTexture(grassTex); gl.deleteTexture(fishTex); gl.deleteBuffer(fvb); gl.deleteBuffer(fib); gl.deleteBuffer(svb); for (const p of progs) gl.deleteProgram(p.p); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.width = canvas.height = 1; },
   };
 }
 
