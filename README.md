@@ -1,6 +1,6 @@
 # 千里江山 · 传世名画与动态场景
 
-一个纯静态的中国传世名画与中国风动态场景合集。首页是选择页，卡片左上角标明「名画」或「动态场景」，点哪一幅就进入它的全屏展示。名画铺满窗口，自动缓慢移动；手卷从卷首（右端）往左展开，立轴从上往下看；走到头停几秒，柔和淡出，再回到开头。动态场景实时渲染，一直自己动，点一下水面会有回应。适合挂在副屏上。
+一个纯静态的中国传世名画与中国风动态场景合集。首页是选择页，卡片左上角标明「名画」或「动态场景」，点哪一幅就进入它的全屏展示。名画铺满窗口，自动缓慢移动；手卷从卷首（右端）往左展开，立轴从上往下看；走到头停几秒，柔和淡出，再回到开头。锦鲤池场景实时渲染，点一下水面会有回应；水墨场景是循环视频。适合挂在副屏上。
 
 线上地址：https://climb0516.github.io/qianli-jiangshan/
 
@@ -34,14 +34,23 @@
 | koi | 荷花锦鲤池：俯视荷塘，焦散光纹、卵石池岸、荷叶荷花、十尾锦鲤 | 本站原创，WebGL2 着色器和 Canvas 代码绘制，无外部素材、无第三方库 | — |
 | koipond | 碧水锦鲤：偏写实的池水 | [Himanshu-Sangshetti/koipond](https://github.com/Himanshu-Sangshetti/koipond)，提交 `bb87225` | MIT，[协议全文](scenes/licenses/koipond-LICENSE.txt) |
 | nagomi | 像素锦鲤池：像素画风 | [msk1039/nagomi](https://github.com/msk1039/nagomi)，提交 `01e93a4` | **仅限非商用**，PolyForm Noncommercial 1.0.0，[协议全文](scenes/licenses/nagomi-LICENSE.txt)，Required Notice: Copyright 2026 Mayank Kadam (https://github.com/msk1039) |
+| shanshui | 水墨十景：竹谷、飞鹤、索桥、云峰、红瀑、秋垒、金江、石桥、月湖、雪寺（视频） | [Leonxlnx/shanshui](https://github.com/Leonxlnx/shanshui)，v3 发布页的官方成片 | MIT，Copyright (c) 2026 Leonxlnx，[协议全文](scenes/licenses/shanshui-LICENSE.txt) |
+| midautumn | 中秋水墨：白纸落墨、明月升山、小船点灯、雁行过月（视频） | [syydaniel/midautumn-shanshui](https://github.com/syydaniel/midautumn-shanshui)，提交 `cbbae57` | MIT，Copyright (c) 2026 syydaniel，[协议全文](scenes/licenses/midautumn-shanshui-LICENSE.txt) |
 
-两个第三方场景只取了渲染核心，去掉了原来的界面、统计和声音，限 30 帧并降低了渲染分辨率；仓库里放的是打包产物，适配代码和打包脚本在 `tools/scenes/`（`build.sh` 会拉取上面固定的上游提交重新打包）。两者都内含 [three.js](https://github.com/mrdoob/three.js)（[MIT](scenes/licenses/three-LICENSE.txt)）。如果要把本站用于商业用途，必须先移除 nagomi。
+koipond 和 nagomi 只取了渲染核心，去掉了原来的界面、统计和声音，限 30 帧并降低了渲染分辨率；仓库里放的是打包产物，适配代码和打包脚本在 `tools/scenes/`（`build.sh` 会拉取上面固定的上游提交重新打包）。两者都内含 [three.js](https://github.com/mrdoob/three.js)（[MIT](scenes/licenses/three-LICENSE.txt)）。如果要把本站用于商业用途，必须先移除 nagomi。
+
+### 水墨视频场景
+
+两件都是 1920×1080、30 帧、H.264、无声的循环视频，由 `scenes/ink-video.js` 播放（引擎给的画布不用），铺满窗口，比例不同时居中裁切。相对原作的改动：
+
+- 水墨十景（`scenes/shanshui.mp4`）：官方成片 60 帧 60 秒，一帧不丢按 30 帧播放，即放慢一倍，每幅约 12 秒，一轮 2 分钟；石桥那幅水面倒影里两条贴图边缘细线做了插值修补；开头 1.8 秒从片尾的白纸淡入，循环不跳；去掉声音
+- 中秋水墨（`scenes/midautumn.mp4`）：原片是 1080×1920 竖屏。这里用作者的 `scene.glsl` 直接按 16:9 渲染（2 倍超采样），两侧的山、云、水面由同一个着色器自然延展，没有黑边；另外按宽屏放宽了暗角，结尾由淡到黑改为淡回开头的白纸；去掉声音，速度不变，一轮 30 秒
 
 ### 新增一个场景
 
 1. 写 `scenes/<id>.js`，注册 `window.SCENES['<id>'] = canvas => ({ pause(停), resize(), destroy(), tap(x, y) })`。画布已铺满窗口；`tap` 可省；不支持时返回 `null`；`destroy` 里要停掉循环、移除监听、释放显存
 2. 截一张 720×480 的实际画面存成 `scenes/<id>-thumb.jpg`
-3. 在 `paintings.js` 加一行 `type: 'scene'`，写上 `script`、`thumb`、`dur`（轮播停留秒数）、`license`，有出处的写 `source`
+3. 在 `paintings.js` 加一行 `type: 'scene'`，写上 `script`、`thumb`、`dur`（轮播停留秒数）、`license`，有出处的写 `source`；视频类场景加 `tag: '视频'`
 
 ## 新增一幅名画
 
@@ -60,6 +69,7 @@
 - 选择页只加载每幅一张 720×480 的缩略图（约 50–130KB，懒加载）
 - 展示页按「窗口高度（手卷）或宽度（立轴）× 设备像素比」挑最小够用的瓦片档位，只加载视口前后各半屏内的瓦片，更远的从 DOM 移除并释放；离开展示页或换画时全部释放，动画循环也停掉
 - 平移只改一个容器的 `transform: translate3d`，`requestAnimationFrame` 驱动，位置对齐到设备像素；名画不用 WebGL
+- 水墨视频只在进入时才下载，由浏览器解码；页面隐藏或暂停时停播，离开时移除并释放
 - 动态场景的脚本只在进入时才加载；限 30 帧、限制渲染像素数；页面隐藏或暂停时停止循环，离开时销毁画布并释放 WebGL 上下文
 - 全部瓦片约 70MB
 
@@ -86,3 +96,12 @@
 溪山行旅图（立轴，从上往下），间隔 5 秒：
 ![](screenshots/xishan-1.jpg)
 ![](screenshots/xishan-2.jpg)
+
+
+水墨十景（月湖、石桥）：
+![](screenshots/shanshui-1.jpg)
+![](screenshots/shanshui-2.jpg)
+
+中秋水墨（开头落墨、雁行过月）：
+![](screenshots/midautumn-1.jpg)
+![](screenshots/midautumn-2.jpg)

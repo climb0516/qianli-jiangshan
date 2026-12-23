@@ -2,7 +2,7 @@
 // 名画——新增一幅：跑 tools/make_tiles.sh <原图> <id>，把它最后打印的那一行粘到这里，补上中文信息。
 // orient：h = 手卷（横向移动，levels 是瓦片高度档位）；v = 立轴（纵向移动，levels 是瓦片宽度档位）。w/h 是原图像素尺寸。
 // 场景——scenes/<id>.js 里注册 window.SCENES[id] = canvas => ({ pause(停?), resize(), destroy(), tap(x, y) 可省 })；script 只在进入展示时才加载；
-//   thumb 是场景实际截图（720x480）；dur 是轮播时停留的秒数。
+//   thumb 是场景实际截图（720x480）；dur 是轮播时停留的秒数；tag 可省，卡片角标文字，默认「实时」，视频场景写「视频」。
 window.PAINTINGS = [
   { type: 'painting', id: 'qianli', title: '千里江山图', artist: '北宋 · 王希孟', note: '绢本青绿设色，51.3 × 1191.5 cm，北京故宫博物院藏', intro: '十八岁少年留下的青绿长卷，群山连绵、江水浩渺，石青石绿千年不褪。', orient: 'h', w: 39974, h: 1600, levels: [1600, 800], source: 'https://commons.wikimedia.org/wiki/File:Wang_Ximeng._A_Thousand_Li_of_Rivers_and_Mountains._(Complete,_51,3x1191,5_cm)._1113._Palace_museum,_Beijing.jpg', license: '公有领域（PD-Art / PD-old-100）' },
   { type: 'painting', id: 'qingming', title: '清明上河图（清院本）', artist: '清 · 陈枚 孙祜 金昆 戴洪 程志道', note: '1736 年，绢本设色，35.6 × 1152.8 cm，台北故宫博物院藏', intro: '清宫画院五位画家合绘，色彩明丽，城郭街市、虹桥舟船、百工百业尽在一卷。', orient: 'h', w: 56531, h: 1700, levels: [1600, 800], source: 'https://commons.wikimedia.org/wiki/File:Along_the_River_During_the_Qingming_Festival_(Qing_Court_Version).jpg', license: '公有领域（PD-Art / PD-old-100）' },
@@ -13,4 +13,6 @@ window.PAINTINGS = [
   { type: 'scene', id: 'koi', title: '荷花锦鲤池', artist: '动态场景 · 池鱼', note: '实时绘制，永不重样', intro: '俯看一池清水，光影在池底流动，锦鲤在荷叶下穿行；点一下水面，鱼儿会游过来。', script: 'scenes/koi.js', thumb: 'scenes/koi-thumb.jpg', dur: 120, license: '本站原创，代码实时绘制' },
   { type: 'scene', id: 'koipond', title: '碧水锦鲤', artist: '动态场景 · 池鱼（koipond）', note: '开源项目 koipond，偏写实的池水', intro: '近看一汪碧水，白荷浮叶、花瓣飘落，锦鲤贴着池底石板缓缓游过。', script: 'scenes/koipond.js', thumb: 'scenes/koipond-thumb.jpg', dur: 120, source: 'https://github.com/Himanshu-Sangshetti/koipond', license: 'MIT © koipond contributors' },
   { type: 'scene', id: 'nagomi', title: '像素锦鲤池', artist: '动态场景 · 池鱼（nagomi）', note: '开源项目 nagomi，像素画风', intro: '像素画风的荷塘，大荷叶、浮萍、小鱼群与锦鲤，还有蝴蝶飞过水面。', script: 'scenes/nagomi.js', thumb: 'scenes/nagomi-thumb.jpg', dur: 120, source: 'https://github.com/msk1039/nagomi', license: '仅限非商用 · PolyForm NC 1.0.0 © Mayank Kadam' },
+  { type: 'scene', id: 'shanshui', title: '水墨十景', artist: '动态场景 · 水墨山水（Shanshui）', note: '开源作品 Shanshui，Leonxlnx 作', intro: '竹谷、飞鹤、索桥、云峰、红瀑、秋垒、金江、石桥、月湖、雪寺，十幅水墨在云雾落叶间次第化开。', script: 'scenes/ink-video.js', thumb: 'scenes/shanshui-thumb.jpg', tag: '视频', dur: 120, source: 'https://github.com/Leonxlnx/shanshui', license: 'MIT © 2026 Leonxlnx' },
+  { type: 'scene', id: 'midautumn', title: '中秋水墨', artist: '动态场景 · 水墨山水（midautumn-shanshui）', note: '开源作品 中秋水墨山水，syydaniel 作', intro: '白纸落墨，远山晕开，一轮明月从山后升起；小船点灯，雁行过月，桂花开了又落。', script: 'scenes/ink-video.js', thumb: 'scenes/midautumn-thumb.jpg', tag: '视频', dur: 120, source: 'https://github.com/syydaniel/midautumn-shanshui', license: 'MIT © 2026 syydaniel' },
 ];
