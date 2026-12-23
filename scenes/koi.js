@@ -97,7 +97,7 @@ void main(){ vec3 r=ripple(vP); vec2 q=vP+swell(vP)*1.5+r.xy*9.; vec2 u=q/uWorld
 const VS_FISH = HEAD + SURF + `
 layout(location=0) in vec2 aP; layout(location=1) in vec2 aUV; layout(location=2) in vec2 aT; layout(location=3) in vec2 aLD; layout(location=4) in vec4 aC;
 uniform float uShadow; out vec3 vUV; out vec2 vT; out vec2 vW; out float vD; out vec4 vC;
-void main(){ vec2 p=aP; if(uShadow>.5) p+=vec2(17.,25.)*(1.35-aLD.y*.7); else p-=swell(p)*.55*(.4+aLD.y)+ripple(p).xy*4.; vW=p; vUV=vec3(aUV,aLD.x); vT=aT; vD=aLD.y; vC=aC;
+void main(){ vec2 p=aP; if(uShadow>.5) p+=vec2(13.6,20.)*(1.35-aLD.y*.7); else p-=swell(p)*.55*(.4+aLD.y)+ripple(p).xy*4.; vW=p; vUV=vec3(aUV,aLD.x); vT=aT; vD=aLD.y; vC=aC;
   gl_Position=vec4(p.x/uWorld.x*2.-1.,1.-p.y/uWorld.y*2.,0,1); }`;
 const PROFILE = `
 float prof(float u){ // 俯视半宽轮廓（相对最大半宽），头圆、胸部最宽、尾柄收细
@@ -320,8 +320,9 @@ function create(canvas) {
     gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, fishTex); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.deleteFramebuffer(f); gl.deleteProgram(bp.p); progs.pop();
   }
 
+  const FS = .80;                                                  // 鱼的整体比例：身长、游速、避让和觅食距离一起缩放，动作节奏不变
   const R = rng(2024);
-  const fish = KINDS.map((k, i) => ({ i, L: k.L, fin: V(k.fin), x: 0, y: 0, h: 0, v: 40, w: 0, depth: (i * .618 + .3) % 1, ph: R() * TAU, amp: .6, cruise: 34 + R() * 16, n1: R() * 100, n2: R() * 100, burst: 0, nextBurst: 3 + R() * 9, hungry: 0, full: 0, pf: R() * TAU, spread: .5, px: new Float32Array(J), py: new Float32Array(J), rx: new Float32Array(J), ry: new Float32Array(J) }));
+  const fish = KINDS.map((k, i) => ({ i, L: k.L * FS, fin: V(k.fin), x: 0, y: 0, h: 0, v: 40 * FS, w: 0, depth: (i * .618 + .3) % 1, ph: R() * TAU, amp: .6, cruise: (34 + R() * 16) * FS, n1: R() * 100, n2: R() * 100, burst: 0, nextBurst: 3 + R() * 9, hungry: 0, full: 0, pf: R() * TAU, spread: .5, px: new Float32Array(J), py: new Float32Array(J), rx: new Float32Array(J), ry: new Float32Array(J) }));
   const order = fish.slice().sort((a, b) => a.depth - b.depth);
   function placeFish() { // 开场就散成一群，围着池心缓缓绕
     fish.forEach((f, i) => { const a = i / NF * TAU + .4, r = .30 + .30 * ((i * .618) % 1), rr = pondR(a) * r; f.x = W / 2 + Math.cos(a) * rr; f.y = H / 2 + Math.sin(a) * rr; f.h = a + (i % 3 ? 1.9 : -1.6); for (let j = 0; j < J; j++) { const d = j * SPAN * f.L / (J - 1); f.px[j] = f.x - Math.cos(f.h) * d; f.py[j] = f.y - Math.sin(f.h) * d; } });
@@ -355,14 +356,14 @@ function create(canvas) {
     // 同伴：太近就错开，方向略微一致，整体轻微向群体靠
     let ax = 0, ay = 0, mx = 0, my = 0, m = 0; const hx = f.x + c * f.L * .15, hy = f.y + s * f.L * .15;
     for (const o of fish) { if (o === f) continue; for (const j of [0, 7, 14]) { const ex = hx - o.px[j], ey = hy - o.py[j], d = Math.hypot(ex, ey) + .1, r = f.L * .30 + o.L * .20; if (d < r) { const k = (1 - d / r) * 3; dx += ex / d * k; dy += ey / d * k; } }
-      const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < 380) { ax += Math.cos(o.h); ay += Math.sin(o.h); mx += o.x; my += o.y; m++; } }
-    if (m) { dx += ax / m * .28; dy += ay / m * .28; const ex = mx / m - f.x, ey = my / m - f.y, d = Math.hypot(ex, ey) + 1; const k = clamp((d - 150) / 300, 0, 1) * .35; dx += ex / d * k; dy += ey / d * k; }
+      const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < 380 * FS) { ax += Math.cos(o.h); ay += Math.sin(o.h); mx += o.x; my += o.y; m++; } }
+    if (m) { dx += ax / m * .28; dy += ay / m * .28; const ex = mx / m - f.x, ey = my / m - f.y, d = Math.hypot(ex, ey) + 1; const k = clamp((d - 150 * FS) / (300 * FS), 0, 1) * .35; dx += ex / d * k; dy += ey / d * k; }
     // 觅食
     let want = f.cruise, turn = .85, target = null, near = 1e9;
-    if (lure && f.full <= 0) { for (const p of food) { if (p.age < .2) continue; const d = Math.hypot(p.x - f.x, p.y - f.y); if (Math.hypot(p.x - lure.x, p.y - lure.y) > 190) continue; const da = Math.abs(wrap(Math.atan2(p.y - f.y, p.x - f.x) - f.h)); const cost = d + da * f.L * .45; if (cost < near) { near = cost; target = p; target.d = d; } }
+    if (lure && f.full <= 0) { for (const p of food) { if (p.age < .2) continue; const d = Math.hypot(p.x - f.x, p.y - f.y); if (Math.hypot(p.x - lure.x, p.y - lure.y) > 190 * FS) continue; const da = Math.abs(wrap(Math.atan2(p.y - f.y, p.x - f.x) - f.h)); const cost = d + da * f.L * .45; if (cost < near) { near = cost; target = p; target.d = d; } }
       const lx = target ? target.x : lure.x, ly = target ? target.y : lure.y, d = Math.hypot(lx - f.x, ly - f.y) + .1, react = lure.t > f.i * .13; 
-      if (react && (target || d > 110)) { dx = dx * .35 + (lx - f.x) / d * 2.6; dy = dy * .35 + (ly - f.y) / d * 2.6; want = clamp(d * .75, 30, 118); turn = 1.5; }
-      if (target && target.d < 13) { food.splice(food.indexOf(target), 1); addRipple(target.x, target.y, .30); f.full = 1.2 + R() * 2.2; } }
+      if (react && (target || d > 110 * FS)) { dx = dx * .35 + (lx - f.x) / d * 2.6; dy = dy * .35 + (ly - f.y) / d * 2.6; want = clamp(d * .75, 30 * FS, 118 * FS); turn = 1.5; }
+      if (target && target.d < 13 * FS) { food.splice(food.indexOf(target), 1); addRipple(target.x, target.y, .30); f.full = 1.2 + R() * 2.2; } }
     f.full -= dt;
     // 池岸：看前方一段，提前贴着岸线转弯
     const la = f.L * .75, qx = f.x + c * la, qy = f.y + s * la, e = Math.max(pondF(qx, qy), pondF(f.x, f.y) + .06);
@@ -372,7 +373,7 @@ function create(canvas) {
     const diff = wrap(Math.atan2(dy, dx) - f.h), tw = clamp(diff * 1.25, -turn, turn); f.w += (tw - f.w) * Math.min(1, dt * 2.6);
     want *= 1 - .30 * Math.min(1, Math.abs(diff) / 2); f.v += (want - f.v) * Math.min(1, dt * (want > f.v ? 1.5 : .8));
     f.h = wrap(f.h + f.w * dt); f.x += Math.cos(f.h) * f.v * dt; f.y += Math.sin(f.h) * f.v * dt;
-    const eff = clamp(.50 + f.v / f.L * 1.15 + Math.abs(f.w) * .28 + f.burst * .25, .5, 1.45); f.amp += (eff - f.amp) * Math.min(1, dt * 2); f.ph += dt * TAU * (.42 + f.v / f.L * 1.75); f.pf += dt * (1.5 + f.v * .012); f.spread += ((f.v < 40 ? .85 : .35) - f.spread) * dt;
+    const eff = clamp(.50 + f.v / f.L * 1.15 + Math.abs(f.w) * .28 + f.burst * .25, .5, 1.45); f.amp += (eff - f.amp) * Math.min(1, dt * 2); f.ph += dt * TAU * (.42 + f.v / f.L * 1.75); f.pf += dt * (1.5 + f.v / FS * .012); f.spread += ((f.v < 40 * FS ? .85 : .35) - f.spread) * dt;
     // 身体沿头走过的路跟随，每节弯曲有限
     const seg = SPAN * f.L / (J - 1); let pa = f.h + Math.PI - f.w * .22; f.px[0] = f.x; f.py[0] = f.y;
     for (let j = 1; j < J; j++) { const t = j / (J - 1) * SPAN; let a = Math.atan2(f.py[j] - f.py[j - 1], f.px[j] - f.px[j - 1]); const lim = t < .2 ? .035 : t < 1 ? .115 : .17; a = pa + clamp(wrap(a - pa), -lim, lim); f.px[j] = f.px[j - 1] + Math.cos(a) * seg; f.py[j] = f.py[j - 1] + Math.sin(a) * seg; pa = a; }
@@ -494,9 +495,9 @@ function create(canvas) {
     time += dt;
     for (let i = ripples.length; i--;) if ((ripples[i].t += dt) > 5) ripples.splice(i, 1);
     ripBuf.fill(0); ripples.forEach((r, i) => ripBuf.set([r.x, r.y, r.t, r.s], i * 4));
-    if (lure) { lure.t += dt; if (lure.t > lure.life || (lure.t > 3 && !food.some(p => Math.hypot(p.x - lure.x, p.y - lure.y) < 190))) { lure = null; nextFeed = time + 24 + R() * 22; } }
+    if (lure) { lure.t += dt; if (lure.t > lure.life || (lure.t > 3 && !food.some(p => Math.hypot(p.x - lure.x, p.y - lure.y) < 190 * FS))) { lure = null; nextFeed = time + 24 + R() * 22; } }
     else if (!nextFeed || time > nextFeed + 20) {                    // 自动投食：隔一阵撒一小把，鱼群聚拢
-      const a = R() * TAU, d = pondR(a) * (.1 + R() * .4), x = W / 2 + Math.cos(a) * d, y = H / 2 + Math.sin(a) * d; if (food.length < 60) scatter(x, y, 12, 80); lure = { x, y, t: -.6, life: 15 }; }
+      const a = R() * TAU, d = pondR(a) * (.1 + R() * .4), x = W / 2 + Math.cos(a) * d, y = H / 2 + Math.sin(a) * d; if (food.length < 60) scatter(x, y, 12, 80 * FS); lure = { x, y, t: -.6, life: 15 }; }
     for (const f of fish) stepFish(f, dt);
     const flow = (x, y) => [Math.sin(y * .006 + time * .05) * 3.2 + Math.sin(x * .004 - time * .07) * 1.6, Math.cos(x * .005 + time * .06) * 2.6];
     const push = o => { for (const r of ripples) { const dx = o.x - r.x, dy = o.y - r.y, d = Math.hypot(dx, dy) + 1, q = Math.abs(d - r.t * 95); if (q < 30) { const k = r.s * Math.exp(-r.t) * 16 * dt * (1 - q / 30); o.x += dx / d * k; o.y += dy / d * k; } } const f = pondF(o.x, o.y); if (f > .9) { o.x += (W / 2 - o.x) * .02 * dt; o.y += (H / 2 - o.y) * .02 * dt; } };
@@ -553,7 +554,7 @@ function create(canvas) {
     pause(v) { paused = v; v ? halt() : schedule(); },
     resize() { if (dead) return; const ow = W, oh = H; build(); const sx = W / ow, sy = H / oh; for (const f of fish) { const nx = f.x * sx, ny = f.y * sy; for (let j = 0; j < J; j++) { f.px[j] += nx - f.x; f.py[j] += ny - f.y; } f.x = nx; f.y = ny; } for (const p of [...petals, ...food]) { p.x *= sx; p.y *= sy; } for (const p of pads) { p.x0 *= sx; p.y0 *= sy; } lure = null; update(0); draw(); },
     // 点击水面：涟漪 + 几粒鱼食，附近的鱼游过来
-    tap(cx, cy) { const b = canvas.getBoundingClientRect(), x = (cx - b.left) / b.width * W, y = (cy - b.top) / b.height * H; if (pondF(x, y) > .93) return; addRipple(x, y, 1); if (food.length < 80) scatter(x, y, 6, 34); lure = { x, y, t: 0, life: 12 }; for (const f of fish) f.full = 0; },
+    tap(cx, cy) { const b = canvas.getBoundingClientRect(), x = (cx - b.left) / b.width * W, y = (cy - b.top) / b.height * H; if (pondF(x, y) > .93) return; addRipple(x, y, 1); if (food.length < 80) scatter(x, y, 6, 34 * FS); lure = { x, y, t: 0, life: 12 }; for (const f of fish) f.full = 0; },
     stats() { return { frames, cpuMsPerFrame: cpuMs / Math.max(1, frames), pixels: [pw, ph], tufts: S.tufts, fish: fish.map(f => [f.x | 0, f.y | 0, +pondF(f.x, f.y).toFixed(2)]) }; },
     destroy() { dead = true; halt(); document.removeEventListener('visibilitychange', onVis); canvas.removeEventListener('webglcontextlost', onLost); freeSized(); gl.deleteTexture(atlas); gl.deleteTexture(grassTex); gl.deleteTexture(fishTex); gl.deleteBuffer(fvb); gl.deleteBuffer(fib); gl.deleteBuffer(svb); for (const p of progs) gl.deleteProgram(p.p); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.width = canvas.height = 1; },
   };
