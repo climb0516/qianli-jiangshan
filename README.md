@@ -1,45 +1,61 @@
-# 千里江山图 · 长卷
+# 千里江山 · 传世名画长卷
 
-一个纯静态网页：把北宋王希孟《千里江山图》的真迹扫描图铺满整个浏览器窗口，按传统手卷的看法，从卷首（右端）开始缓慢向左展卷。走到卷尾后停几秒，柔和淡出，再回到卷首淡入，一直循环。适合挂在副屏上。
+一个纯静态的中国传世名画合集。首页是选择页，点哪一幅就进入它的全屏展示：画面铺满窗口，自动缓慢移动；手卷从卷首（右端）往左展开，立轴从上往下看；走到头停几秒，柔和淡出，再回到开头。适合挂在副屏上。
 
 线上地址：https://climb0516.github.io/qianli-jiangshan/
 
 ## 用法
 
-- 打开即播放，不用点击
-- 右下角有隐藏热区，鼠标移过去会出现一个小圆点，点开是来源说明（也可以按 `I`）
-- `空格` 暂停 / 继续，`←` `→` 快退 / 快进半屏，`F` 全屏
-- URL 参数：
-  - `?speed=16`：速度，单位是窗口每 1000px 高度对应的像素/秒（默认 16，1080p 窗口走完全卷约 25 分钟）
-  - `?dir=ltr`：改成从左往右移动
-  - `?p=qingming`：切到《清明上河图》（如已加入）
+- 选择页点卡片进入展示；每幅有独立网址，如 `#qianli`、`#xishan`，刷新后直接进入那一幅
+- 展示页画面上不放面板。移动鼠标或按键时浮现极简控件（返回 / 上一幅 / 下一幅 / 轮播 / 全屏），3 秒不动自动隐藏，鼠标指针也一起隐藏
+- 键盘：`←` `→` 上一幅 / 下一幅，`Esc` 返回选择页，`空格` 暂停 / 继续，`F` 全屏
+- 轮播：选择页右上角或展示页右上角打开，每幅放完自动换下一幅（设置记在本机浏览器里）
+- URL 参数：`?speed=16` 调速度（窗口每 1000px 高度对应的像素/秒，默认 16）；`?dir=ltr` 让手卷改成从左往右
 
-## 图像来源与授权
+## 收录画作与授权
 
-| 画作 | 来源 | 授权 |
-| --- | --- | --- |
-| 王希孟《千里江山图》（北宋，绢本设色，51.3 × 1191.5 cm，北京故宫博物院藏） | [Wikimedia Commons：Wang Ximeng. A Thousand Li of Rivers and Mountains (Complete)](https://commons.wikimedia.org/wiki/File:Wang_Ximeng._A_Thousand_Li_of_Rivers_and_Mountains._(Complete,_51,3x1191,5_cm)._1113._Palace_museum,_Beijing.jpg)，原图 39974 × 1600 | 公有领域（PD-Art / PD-old-100）。原作者 1119 年前后去世，作品早已进入公有领域；按 Commons 的 PD-Art 规则，对平面艺术品的忠实复制不产生新的版权。该文件是 Commons 的特色图片 |
+全部图像来自 Wikimedia Commons，原作者去世已远超百年，作品属公有领域；按 Commons 的 PD-Art 规则，对平面艺术品的忠实复制不产生新的版权。没有使用故宫「名画记」的影像，也没有用低清图或 AI 放大图。
 
-本项目没有使用故宫「名画记」网站的影像。
+| id | 画作 | 原图 | 来源 | 授权 |
+| --- | --- | --- | --- | --- |
+| qianli | 《千里江山图》北宋 · 王希孟，绢本青绿设色，北京故宫博物院藏（手卷） | 39974 × 1600 | [Commons](https://commons.wikimedia.org/wiki/File:Wang_Ximeng._A_Thousand_Li_of_Rivers_and_Mountains._(Complete,_51,3x1191,5_cm)._1113._Palace_museum,_Beijing.jpg) | 公有领域（PD-Art / PD-old-100） |
+| qingming | 《清明上河图》（清院本）清 · 陈枚、孙祜、金昆、戴洪、程志道，1736 年，台北故宫博物院藏（手卷） | 56531 × 1700 | [Commons](https://commons.wikimedia.org/wiki/File:Along_the_River_During_the_Qingming_Festival_(Qing_Court_Version).jpg)（由台北故宫展览影像拼接） | 公有领域（PD-Art / PD-old-100） |
+| hangong | 《汉宫春晓图》明 · 仇英，台北故宫博物院藏（手卷） | 52680 × 2683 | [Commons](https://commons.wikimedia.org/wiki/File:Spring_Morning_in_the_Han_Palace.jpg) | 公有领域（PD-scan / PD-old-100） |
+| xishan | 《溪山行旅图》北宋 · 范宽，台北故宫博物院藏（立轴，含装裱与诗塘） | 11105 × 24176 | [Commons](https://commons.wikimedia.org/wiki/File:%E8%B0%BF%E5%B1%B1%E8%A1%8C%E6%97%85%E5%9B%BE%E8%BD%B4.%E6%BA%AA%E5%B1%B1%E8%A1%8C%E6%97%85%E5%9B%BE.%E5%AE%8B.%E8%8C%83%E5%AE%BD.%E7%BB%A2%E6%9C%AC%E6%B5%85%E8%AE%BE%E8%89%B2.%E5%8F%B0%E5%8C%97%E6%95%85%E5%AE%AB%E5%8D%9A%E7%89%A9%E9%99%A2%E8%97%8F.jpg) | 公有领域（PD-Art / PD-old-100） |
+| zaochun | 《早春图》北宋 · 郭熙，1072 年，台北故宫博物院藏（立轴） | 4283 × 6225 | [Commons](https://commons.wikimedia.org/wiki/File:%E6%97%A9%E6%98%A5%E5%9B%BE%E8%BD%B4.%E5%8C%97%E5%AE%8B.%E9%83%AD%E7%86%99%E7%BB%98.%E7%BB%A2%E6%9C%AC%E6%B5%85%E8%AE%BE%E8%89%B2.%E5%AE%8B%E7%A5%9E%E5%AE%97%E7%86%99%E5%AE%81%E4%BA%94%E5%B9%B4.%E5%8F%B0%E5%8C%97%E6%95%85%E5%AE%AB%E5%8D%9A%E7%89%A9%E9%99%A2%E8%97%8F.tif) | 公有领域（PD-Art / PD-old） |
+| wanhe | 《万壑松风图》北宋 · 李唐，1124 年，台北故宫博物院藏（立轴） | 2210 × 2947 | [Commons](https://commons.wikimedia.org/wiki/File:Li_Tang_-_Wind_in_Pines_Among_a_Myriad_Valleys.jpg) | 公有领域（PD-Art / PD-old） |
+
+考虑过但没收：张择端原本《清明上河图》（Commons 上最清晰的 38414 × 1800 版来源只写「百度贴吧」，出处不明，可能来自名画记）；《富春山居图》《江山秋色图》《韩熙载夜宴图》《洛神赋图》（Commons 上公有领域全卷高度都不到 1600 像素）。
+
+## 新增一幅
+
+1. 下载公有领域原图（Commons 请带 User-Agent、放慢速度）
+2. 切瓦片和缩略图：
+
+   ```
+   tools/make_tiles.sh <原图> <id>
+   ```
+
+   脚本自动判断横幅 / 竖幅：横幅切成宽 1024 的竖条，默认高度档位 1600、800；竖幅切成高 1024 的横条，默认宽度档位 3200、1600。也可以在 id 后面自己写档位。缩略图取景位置用 `THUMB_AT=0~1` 调（沿长边的比例）。CMYK 原图会先转成 sRGB。需要 macOS 自带的 `sips` 和 ImageMagick 7（`magick`）
+3. 脚本最后会打印一行清单，粘到 `paintings.js` 里，补上名称、作者朝代、介绍、来源链接和授权，提交推送即可
 
 ## 性能设计
 
-- 原图预先切成竖条瓦片（宽 1024px，右侧多 2px 用来盖住拼缝），分 1600px 和 800px 两档高度。页面按「窗口高度 × 设备像素比」挑选够用的最小一档
-- 只加载视口左右各半屏范围内的瓦片，滚出更远的瓦片会从 DOM 移除并释放图片
-- 平移只改一个容器的 `transform: translate3d`，用 `requestAnimationFrame` 驱动，位置对齐到设备像素；不用 WebGL / 3D
-- 页面隐藏时 rAF 会自动暂停
-
-## 重新切图
-
-```
-TILE_W=1024 tools/make_tiles.sh <原图.jpg> tiles/<id> 1600 800
-```
-
-需要 ImageMagick 7（`magick`）。切好后在 `index.html` 的 `PAINTINGS` 里登记宽高和档位。
+- 选择页只加载每幅一张 720×480 的缩略图（约 50–130KB，懒加载）
+- 展示页按「窗口高度（手卷）或宽度（立轴）× 设备像素比」挑最小够用的瓦片档位，只加载视口前后各半屏内的瓦片，更远的从 DOM 移除并释放；离开展示页或换画时全部释放，动画循环也停掉
+- 平移只改一个容器的 `transform: translate3d`，`requestAnimationFrame` 驱动，位置对齐到设备像素；不用 WebGL / 3D
+- 全部瓦片约 70MB
 
 ## 截图
 
-线上页面在 1920×1080（2 倍像素比）窗口里间隔 6 秒的两张截图，画面向右移动了约 110px（视口沿手卷向左推进）：
+线上页面，1920×1080 窗口，2 倍像素比：
 
-![](screenshots/live-1.jpg)
-![](screenshots/live-2.jpg)
+选择页 ![](screenshots/gallery.jpg)
+
+清明上河图（清院本），间隔 5 秒：
+![](screenshots/qingming-1.jpg)
+![](screenshots/qingming-2.jpg)
+
+溪山行旅图（立轴，从上往下），间隔 5 秒：
+![](screenshots/xishan-1.jpg)
+![](screenshots/xishan-2.jpg)
