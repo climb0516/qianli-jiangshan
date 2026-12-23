@@ -641,6 +641,7 @@ function loop(now) {
 // ---------- 和主脚本的接口 ----------
 FUN.start = () => {
   endPlay(true); closeCoach(); played = new Set(); clearBubbles(); clearCues(); closeFun();
+  applyNight();   // 进画就按当前时辰套上夜色，不用等每分钟一次的检查；切到场景时也立刻摘掉
   const ap = sessionStorage.getItem('qj-autoplay'), me = P;
   if (ap && isPaint() && ap.startsWith(P.id + ':')) { sessionStorage.removeItem('qj-autoplay'); setTimeout(() => { if (P === me) startPlay(+ap.split(':')[1]); }, 2600); }
   else if (isPaint() && !localStorage.getItem('qj-coach')) setTimeout(() => { if (P === me && !play) showCoach(); }, 2800);
