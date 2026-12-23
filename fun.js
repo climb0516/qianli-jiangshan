@@ -304,7 +304,7 @@ function nextLine() {
   run.k++;
   if (run.k >= run.pl.lines.length) return endPlay();
   const [who, text] = run.pl.lines[run.k], pos2 = run.pl.cast[who];
-  const nar = !pos2, label = who === '旁白' ? '' : `<em>${esc(who)}曰：</em>`;
+  const nar = !pos2, label = who === '旁白' ? '' : `<em>${esc(who)}：</em>`;
   sub.className = 'sub' + (nar ? ' nar' : ''); sub.innerHTML = label + '<span></span>'; const sp = sub.querySelector('span');
   let bodyEl = null;
   if (pos2) {
@@ -512,7 +512,7 @@ function openScroll() {
   };
   requestAnimationFrame(stepR);
 }
-const QL_EMP = ['朕来也！', '好！', '甚好，盖个章。', '此处空白，朕题首诗。', '朕的印呢？拿来！', '这画朕看过，是真迹。', '妙哉妙哉。', '此卷朕甚喜之。', '右下角再加一方印。', '嗯……朕觉得还缺点什么。', '好画配好章。'];
+const QL_EMP = ['朕来了！', '好！', '不错，盖个章。', '这儿空着，朕来写两句。', '朕的章呢？拿来！', '这画朕看过，是真的。', '妙啊妙啊。', '这卷朕超喜欢。', '右下角再来一个章。', '嗯……朕总觉得还缺点什么。', '好画就得配好章。'];
 const QL_FAN = ['前方高能', '乾隆又来了', '别盖了别盖了', '画：救命', '弹幕之王驾到', '盖章狂魔名不虚传', '哈哈哈哈哈', '皇上，这画已经满了', '打卡', '朕也来打卡'];
 let qlTimer = 0; const lanes = new Array(8).fill(0);
 function laneFree() { let best = 0; lanes.forEach((t, i) => { if (t < lanes[best]) best = i; }); lanes[best] = performance.now() + rnd(0, 400); return best; }   // 弹幕分行：挑最久没用的一行，免得叠字
@@ -547,7 +547,7 @@ addEventListener('keydown', e => {
 let coachOpen = false;
 const COACH = [
   ['拖一拖，画卷跟着走', '鼠标拖动、滚轮或手指滑动都能卷画；底部的小地图点哪去哪。松手后画卷会自己慢慢接着走。', '<span class="key">拖动</span><span class="key">滚轮</span><span class="key">↑ ↓ 调速</span>', '#mini'],
-  ['看到「戏」字，点它开演', '画上跳动的红色「戏」字印标着画中小剧场。点它，或者等画卷卷到那里，画中人就会你一言我一语地演起来。', '<div class="cue"><b>戏</b><span>点我开演 · 第一折「虹桥辩船」</span></div>', null],
+  ['看到「戏」字，点它开演', '画上跳动的红色「戏」字印标着画中小剧场。点它，或者等画卷卷到那里，画中人就会你一言我一语地演起来。', '<div class="cue"><b>戏</b><span>点我开演 · 「桥上抬杠」</span></div>', null],
   ['右上角「✦ 趣味」', '这里列着本卷全部剧目，点一折直接开演；还能开关天气、月夜和古琴声。听说全屏看久了，会有贵客来访……', '', '#funBtn'],
 ];
 function showCoach() {

@@ -189,7 +189,7 @@
       <div class="hcard"><i>问</i><b>画中问答</b><p>看一会儿，右下角会出一道小题，答完有解说。</p></div>
       <div class="hcard"><i>印</i><b>全屏彩蛋</b><p>全屏时画卷会「开卷」；看得久了，一位爱盖章的贵客会来访。</p></div>
     </div>
-    <div class="hcta"><button id="howPlay" class="primary">▶ 先看一折小剧场：《清明上河图》· 虹桥辩船</button><span>或者往下挑一幅，看画时点右上角「✦ 趣味」能看本卷全部剧目</span></div>
+    <div class="hcta"><button id="howPlay" class="primary">▶ 先看一折小剧场：《清明上河图》· 桥上抬杠</button><span>或者往下挑一幅，看画时点右上角「✦ 趣味」能看本卷全部剧目</span></div>
   </section>
   <button id="howOpen" hidden>✦ 怎么玩</button>
   <main id="cards"></main>
@@ -213,8 +213,8 @@
 </section>
 
 <script src="paintings.js?v=3"></script>
-<script src="guides.js?v=3"></script>
-<script src="fun.js?v=3"></script>
+<script src="guides.js?v=4"></script>
+<script src="fun.js?v=4"></script>
 <script>
 // 按大类分组；group 漏写或写错的归到末尾「其他」，不会从页面上消失。LIST 是分组后的顺序，左右切换和轮播都用它
 const GROUPS = window.GROUPS.map(g => ({ ...g, items: window.PAINTINGS.filter(p => p.group === g.id) }));
