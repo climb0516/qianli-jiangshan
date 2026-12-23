@@ -222,6 +222,7 @@ function thud(vol = .5) {     // 盖章：一声闷响
 }
 // ---------- 人物配音：台词提前录好放在 audio/<画>/<第几折>-<第几句>.mp3 ----------
 // 录音用 tools/gen_voice.py 生成：角色轮流用「萌萌的少年音」和「低沉憨厚的大块头音」，旁白用温和女声
+const AUDIO_V = 2;   // 重新录音后加一，避免浏览器用旧录音
 const voiceEl = new Audio(); voiceEl.preload = 'auto';
 let voiceDone = null;
 voiceEl.addEventListener('ended', () => { const f = voiceDone; voiceDone = null; f?.(); });
@@ -231,7 +232,7 @@ function stopSpeech() { voiceDone = null; voiceEl.pause(); }
 function unlockVoice() { voiceEl.muted = true; voiceEl.src = 'audio/hangong/0-0.mp3'; voiceEl.play().then(() => { if (voiceEl.muted) { voiceEl.pause(); voiceEl.muted = false; } }, () => { voiceEl.muted = false; }); }
 function speakLine(i, k, onend) {
   if (!S.sound || !S.voice) return false;
-  stopSpeech(); voiceEl.muted = false; voiceEl.src = `audio/${P.id}/${i}-${k}.mp3`; voiceDone = onend;
+  stopSpeech(); voiceEl.muted = false; voiceEl.src = `audio/${P.id}/${i}-${k}.mp3?v=${AUDIO_V}`; voiceDone = onend;
   voiceEl.play().catch(() => { if (voiceDone === onend) { voiceDone = null; onend(); } });
   return true;
 }
@@ -398,7 +399,7 @@ function nextLine() {
   // 每句台词开头只轻轻拨两个音（不再逐字出声）：每个角色一个音区，低音、慢，听着舒缓
   // 说话时每隔至少 0.32 秒「嘟」一声，在本角色的音区里缓缓走；旁白不出声
   const names = Object.keys(run.pl.cast);
-  const k = run.k, hasVoice = !/^[…。！？，\s]*$/.test(text.replace(/（[^）]*）/g, '')), spoken = hasVoice && speakLine(run.i, k, () => {   // 念完再停一下进下一句
+  const k = run.k, spoken = speakLine(run.i, k, () => {   // 念完再停一下进下一句
     if (play === run && run.k === k) { clearTimeout(run.timer); run.timer = setTimeout(nextLine, 900); }
   });
   if (!spoken && who !== '旁白') chime(NOTES[[7, 6, 8, 5, 9][Math.max(0, names.indexOf(who)) % 5]]);
