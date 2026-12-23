@@ -4,7 +4,8 @@
 // 也会改主脚本的 glide（平滑滑到某处）、vel、dwell、idleT2
 (() => {
 const FUN = window.FUN = {};
-const S = Object.assign({ play: true, talk: true, weather: 'auto', night: 'auto', sound: false, quiz: true }, safeJSON(localStorage.getItem('qj-fun')));
+const S = Object.assign({ play: true, talk: true, weather: 'auto', night: 'auto', sound: true, quiz: true }, safeJSON(localStorage.getItem('qj-fun')));
+if (!localStorage.getItem('qj-snd2')) { S.sound = true; try { localStorage.setItem('qj-fun', JSON.stringify(S)); localStorage.setItem('qj-snd2', '1'); } catch {} }   // 声音改成默认开：老访客也打开一次
 function safeJSON(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
 const save = () => { try { localStorage.setItem('qj-fun', JSON.stringify(S)); } catch {} };
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -159,7 +160,7 @@ viewerEl.insertAdjacentHTML('beforeend', `<div id="theater"><div class="lb t"><b
 const $ = id => document.getElementById(id);
 const fx = $('fx'), fctx = fx.getContext('2d'), veil = $('veil'), vctx = veil.getContext('2d');
 const tr = document.querySelector('#ctl .tr');
-tr.insertAdjacentHTML('afterbegin', `<button id="funBtn" class="pt-only" title="趣味：画中人说话、天气、古琴声、问答">✦ 趣味</button>`);
+tr.insertAdjacentHTML('afterbegin', `<button id="funBtn" class="pt-only" title="趣味：画中人说话、天气、古琴声、问答">✦ 趣味</button><button id="sndBtn" class="pt-only" title="声音开关"></button>`);
 document.getElementById('ctl').insertAdjacentHTML('beforeend', `<div id="funBox" class="pt-only" hidden></div>`);
 const funBox = $('funBox');
 function renderFun() {
@@ -175,9 +176,17 @@ funBox.addEventListener('click', e => {
   if (e.target.closest('button[data-coach]')) { closeFun(); showCoach(); return; }
   const b = e.target.closest('button[data-k]'); if (!b) return;
   const k = b.dataset.k, v = b.dataset.v; S[k] = (k === 'weather' || k === 'night') ? v : v === '1'; save(); renderFun();
+  if (k === 'sound') renderSnd();
   if (k === 'sound' && S.sound) { ensureAudio(); pluck(NOTES[5], .3); setTimeout(() => pluck(NOTES[7], .25), 180); }
   if (k === 'weather') resetWeather(); if (k === 'night') applyNight(); if (k === 'talk' && !S.talk) clearBubbles(); if (k === 'quiz' && !S.quiz) hideQuiz();
 });
+const sndBtn = $('sndBtn');
+function renderSnd() { sndBtn.textContent = S.sound ? '声音 · 开' : '声音 · 关'; sndBtn.classList.toggle('on', S.sound); }
+sndBtn.addEventListener('click', () => { S.sound = !S.sound; save(); renderSnd(); if (!funBox.hidden) renderFun(); if (S.sound) arpeggio([5, 7, 9], .14, .26); });
+renderSnd();
+// 浏览器要求先有一次点击/按键才能出声：第一次交互时把音频打开
+const unlock = () => { if (S.sound) ensureAudio(); removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
+addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
 function closeFun() { funBox.hidden = true; $('funBtn').classList.remove('on'); }
 $('funBtn').addEventListener('click', () => { funBox.hidden = !funBox.hidden; $('funBtn').classList.toggle('on', !funBox.hidden);
   if (!funBox.hidden) { renderFun(); $('funBtn').classList.remove('new'); localStorage.setItem('qj-fun-seen', '1'); } });
@@ -209,6 +218,12 @@ function thud(vol = .5) {     // 盖章：一声闷响
   if (!S.sound || !ensureAudio()) return;
   const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(48, t + .18);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
+}
+// 剧中人说话时的「叽里咕噜」声：每个角色一个音高，像游戏里的对白音
+function blip(f, vol = .05) {
+  if (!S.sound || !ensureAudio()) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f * (1 + (Math.random() - .5) * .12), t);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.001, t + .07); o.connect(g); g.connect(master); o.start(t); o.stop(t + .08);
 }
 const arpeggio = (ids, gap = .16, vol = .22) => ids.forEach((i, k) => pluck(NOTES[i], vol, k * gap));
 
@@ -363,7 +378,9 @@ function nextLine() {
   puppetSpeak(run, who);
   let n = 0; const chars = [...text];
   run.fill = () => { sp.textContent = text; if (bodyEl) bodyEl.textContent = text; };
-  run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join(''); sp.textContent = t; if (bodyEl) bodyEl.textContent = t;
+  const voice = who === '旁白' ? 0 : [330, 262, 392, 220, 294][Math.max(0, names.indexOf(who)) % 5] * (who === '驴' ? .5 : 1);
+  run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join('');
+    if (voice && n % 2 && !/[，。！？、…—（）「」\s]/.test(chars[n - 1])) blip(voice); sp.textContent = t; if (bodyEl) bodyEl.textContent = t;
     if (n >= chars.length) { clearInterval(run.typing); run.typing = 0; puppetQuiet(run, who); } }, 55);
   run.timer = setTimeout(nextLine, 1500 + chars.length * 55 + chars.length * 90);
 }
