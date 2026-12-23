@@ -219,6 +219,14 @@ function thud(vol = .5) {     // 盖章：一声闷响
   const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(48, t + .18);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
 }
+// 剧中人说话的声音：圆润的木琴「嘟」声（正弦基音 + 一点很快消失的泛音），和古琴同一套五声音阶，听着和谐
+function woody(f, vol = .14, delay = 0) {
+  if (!S.sound || !ensureAudio()) return;
+  const t = ac.currentTime + delay, g = ac.createGain(), o = ac.createOscillator(), o2 = ac.createOscillator(), g2 = ac.createGain();
+  o.type = 'sine'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 4; g2.gain.setValueAtTime(.22, t); g2.gain.exponentialRampToValueAtTime(.001, t + .09);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.001, t + .5);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(master); o.start(t); o2.start(t); o.stop(t + .55); o2.stop(t + .55);
+}
 const arpeggio = (ids, gap = .16, vol = .22) => ids.forEach((i, k) => pluck(NOTES[i], vol, k * gap));
 
 // ---------- 画中人对白 ----------
@@ -369,15 +377,19 @@ function nextLine() {
     el.innerHTML = `<span><i>${esc(who)}</i><b style="font-weight:400"></b></span>`; addBubble(el, pos2[0], pos2[1]); run.bub = el; bodyEl = el.querySelector('b');
   }
   // 每句台词开头只轻轻拨两个音（不再逐字出声）：每个角色一个音区，低音、慢，听着舒缓
-  const names = Object.keys(run.pl.cast), b = [3, 1, 4, 0, 2][Math.max(0, names.indexOf(who)) % 5];
-  if (who === '旁白') pluck(NOTES[0], .12); else { pluck(NOTES[b], .15); pluck(NOTES[b + 2], .1, .45); }
+  // 说话时每隔至少 0.32 秒「嘟」一声，在本角色的音区里缓缓走；旁白不出声
+  const names = Object.keys(run.pl.cast), lo = who === '驴' ? 3 : [5, 4, 6, 3, 5][Math.max(0, names.indexOf(who)) % 5];
+  const voice = who === '旁白' ? null : { i: lo + 1, at: 0 };
   puppetSpeak(run, who);
   let n = 0; const chars = [...text];
   run.fill = () => { sp.textContent = text; if (bodyEl) bodyEl.textContent = text; };
-  run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join('');
+  run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join(''), now = performance.now();
+    if (voice && now - voice.at > 320 && !/[，。！？、…—（）「」\s]/.test(chars[n - 1])) {
+      voice.at = now; voice.i = Math.max(lo, Math.min(lo + 3, voice.i + (Math.random() < .5 ? -1 : 1))); woody(NOTES[voice.i]);
+    }
     sp.textContent = t; if (bodyEl) bodyEl.textContent = t;
-    if (n >= chars.length) { clearInterval(run.typing); run.typing = 0; puppetQuiet(run, who); } }, 55);
-  run.timer = setTimeout(nextLine, 1500 + chars.length * 55 + chars.length * 90);
+    if (n >= chars.length) { clearInterval(run.typing); run.typing = 0; puppetQuiet(run, who); } }, 75);
+  run.timer = setTimeout(nextLine, 1500 + chars.length * 75 + chars.length * 90);
 }
 function endPlay(instant) {
   const run = play; if (!run) return;
