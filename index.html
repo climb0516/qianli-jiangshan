@@ -57,7 +57,7 @@
   @media (max-width: 640px) { header { flex-wrap: wrap; } header h1 { font-size: 30px; } #gallery { padding-top: 32px; } .group + .group { margin-top: 48px; } .ghead h2 { font-size: 26px; } }
 
   /* ---------- 展示页 ---------- */
-  #viewer { position: fixed; inset: 0; background: #15110c; overflow: hidden; }
+  #viewer { position: fixed; inset: 0; background: #15110c; overflow: hidden; overflow: clip; }   /* clip：连程序也滚不动，免得焦点切换把藏在屏外的黑边滚出来 */
   #viewer.idle { cursor: none; }
   #stage { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 1.6s ease; }
   #stage.on { opacity: 1; }
@@ -83,7 +83,87 @@
   #ctl .name b { font: 600 17px/1.3 "Songti SC", "STSong", serif; letter-spacing: .14em; display: block; }
   #ctl .name small { font-size: 11px; opacity: .7; }
   #ctl .name a { color: inherit; }
-  #ctl #autoBtn.on { border-color: #d9b876; color: #f4d99c; }
+  #ctl #autoBtn.on, #ctl .tr button.on { border-color: #d9b876; color: #f4d99c; }
+  #viewer.scene .pt-only { display: none !important; }
+
+  /* ---------- 手动卷动 ---------- */
+  #stage.paint { cursor: grab; touch-action: none; }
+  #stage.paint.drag { cursor: grabbing; }
+  #viewer.idle #stage.paint { cursor: none; }
+
+  /* ---------- 画上的标记（随画卷移动） ---------- */
+  .mark { position: absolute; pointer-events: none; transform: translate(-50%, -50%); }
+  .mark.ring { width: 76px; height: 76px; opacity: 0; transition: opacity .8s ease; }
+  .mark.ring.on { opacity: 1; }
+  .mark.ring::before, .mark.ring::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(244,217,156,.95);
+    box-shadow: 0 0 0 1px rgba(20,15,9,.35), 0 0 16px rgba(244,217,156,.55); animation: ring 2.4s ease-out infinite; }
+  .mark.ring::after { animation-delay: 1.2s; }
+  @keyframes ring { 0% { transform: scale(.35); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
+
+  /* ---------- 小地图：整卷缩影 + 当前视窗，点或拖可跳转 ---------- */
+  #mini { position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%); border: 1px solid rgba(239,228,201,.4); border-radius: 3px;
+    overflow: hidden; cursor: pointer; background: #000; box-shadow: 0 8px 24px rgba(0,0,0,.45); touch-action: none; }
+  #mini.v { left: auto; right: 20px; bottom: auto; top: 50%; transform: translateY(-50%); }
+  #mini img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  #mini .win { position: absolute; border: 2px solid #f4d99c; border-radius: 2px; box-shadow: 0 0 0 9999px rgba(10,8,5,.42); pointer-events: none; }
+  #mini .dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #f4d99c; border: 1px solid rgba(20,15,9,.6);
+    transform: translate(-50%, -50%); pointer-events: none; }
+  #mini .dot.play { width: 15px; height: 15px; background: var(--seal); border: 1px solid #f8eadc; border-radius: 2px; color: #f8eadc; font: normal 700 10px/13px "Songti SC", serif; text-align: center; font-style: normal; }
+
+  /* ---------- 导览卡片 ---------- */
+  .float { position: absolute; left: 20px; top: 70px; max-width: min(380px, calc(100vw - 40px)); color: #efe4c9; background: rgba(20,15,9,.66);
+    border: 1px solid rgba(239,228,201,.2); border-left: 3px solid var(--seal); border-radius: 3px; padding: 12px 16px 13px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  #tour { opacity: 0; transform: translateY(-6px); transition: opacity .7s ease, transform .7s ease; pointer-events: none; }
+  #tour.show { opacity: 1; transform: none; }
+  #tour b { display: block; font: 600 18px/1.4 "Songti SC", "STSong", serif; letter-spacing: .14em; color: #f4d99c; margin-bottom: 4px; }
+  #tour p { margin: 0; font-size: 14px; line-height: 1.75; }
+  #tour small { display: block; margin-top: 6px; font-size: 11px; opacity: .55; letter-spacing: .05em; }
+
+
+  /* ---------- 提示语 ---------- */
+  #toast { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.96); pointer-events: none; opacity: 0; transition: opacity .35s ease, transform .35s ease;
+    background: rgba(20,15,9,.66); color: #f4e6c4; border: 1px solid rgba(239,228,201,.25); border-radius: 6px; padding: 12px 22px; text-align: center;
+    font: 600 20px/1.5 "Songti SC", "STSong", serif; letter-spacing: .12em; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); max-width: 86vw; }
+  #toast.show { opacity: 1; transform: translate(-50%, -50%); }
+  #toast small { display: block; font: 13px/1.6 -apple-system, "PingFang SC", sans-serif; letter-spacing: .04em; opacity: .75; }
+
+  /* ---------- 选择页：观画进度 ---------- */
+  .collect { color: var(--ink2); font-size: 13px; letter-spacing: .06em; white-space: nowrap; text-align: right; line-height: 1.6; }
+  .collect b { color: var(--seal); font-weight: 600; }
+  .hstack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .card .prog { display: inline-flex; gap: 6px; align-items: center; }
+  .card .chip { font-size: 11px; line-height: 1; padding: 3px 5px; border-radius: 2px; letter-spacing: .1em; color: #f8eadc; background: var(--seal); }
+  /* ---------- 首页「怎么玩」 ---------- */
+  #howto { max-width: 1180px; margin: -12px auto 48px; padding: 22px 24px 20px; background: linear-gradient(135deg, #fbf6ea, #f6ecd6); border: 1px solid var(--line);
+    border-radius: 6px; box-shadow: 0 10px 30px -18px rgba(80,50,10,.4); position: relative; }
+  #howto .hhead { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+  #howto h2 { margin: 0; font-size: 24px; letter-spacing: .18em; }
+  #howto .hhead span { color: var(--ink2); font-size: 14px; flex: 1; }
+  #howClose, #howOpen { background: none; border: 1px solid var(--line); border-radius: 999px; color: var(--ink2); font-size: 12px; padding: 4px 12px; cursor: pointer; }
+  #howOpen { display: block; margin: -24px auto 36px; max-width: 1180px; color: var(--seal); border-color: rgba(176,54,42,.4); }
+  #howto .hgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  #howto .hcard { background: rgba(255,255,255,.55); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; }
+  #howto .hcard.hot { border-color: var(--seal); background: #fff7ef; box-shadow: 0 0 0 2px rgba(176,54,42,.12); }
+  #howto .hcard i { float: left; width: 32px; height: 32px; margin: 2px 10px 4px 0; background: var(--seal); color: #f8eadc; border-radius: 3px;
+    font: normal 700 18px/32px "Songti SC", "STSong", serif; text-align: center; box-shadow: inset 0 0 0 2px rgba(248,234,220,.4); }
+  #howto .hcard b { display: block; font: 600 16px/1.4 "Songti SC", "STSong", serif; letter-spacing: .1em; }
+  #howto .hcard p { clear: both; margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: #4a4033; }
+  #howto .hcta { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
+  #howto .hcta span { color: var(--ink2); font-size: 13px; }
+  #howPlay { background: var(--seal); color: #f8eadc; border: none; border-radius: 999px; padding: 12px 22px; font: 600 16px/1 "Songti SC", "STSong", serif;
+    letter-spacing: .08em; cursor: pointer; box-shadow: 0 8px 20px -8px rgba(176,54,42,.7); animation: breathe 2.6s ease-in-out infinite; }
+  #howPlay:hover { filter: brightness(1.08); }
+  @keyframes breathe { 50% { box-shadow: 0 8px 26px -4px rgba(176,54,42,.75); transform: translateY(-1px); } }
+  .card .chip.play { background: none; color: var(--seal); border: 1px solid rgba(176,54,42,.6); }
+  @media (max-width: 980px) { #howto .hgrid { grid-template-columns: repeat(2, 1fr); } #howto .hcard.hot { grid-column: 1 / -1; } }
+  @media (max-width: 640px) {
+    .hstack { align-items: flex-start; width: 100%; } header .grow { min-width: 0; flex: 1 1 60%; } .auto { white-space: normal; }
+    #howto { padding: 16px; margin-top: -16px; display: flex; flex-direction: column; } #howto .hcta { order: 1; margin: 0 0 14px; } #howto .hgrid { order: 2; } #howto .hhead span { flex-basis: 100%; } #howto .hgrid { grid-template-columns: 1fr; } #howPlay { width: 100%; font-size: 15px; } #mini.v { right: 10px; } #ctl .tr { flex-wrap: wrap; justify-content: flex-end; max-width: 64vw; }
+    #ctl .tr button { padding: 7px 11px; font-size: 13px; }
+    .float { top: auto; bottom: 118px; left: 10px; right: 10px; max-width: none; padding: 9px 12px 10px; }
+    #tour b { font-size: 16px; } #tour p { font-size: 13px; line-height: 1.6; } #tour small { display: none; }
+  }
 </style>
 <script defer src="https://climb0516.github.io/site-analytics/track.js" data-site="qianli-jiangshan"></script>
 </head>
@@ -95,17 +175,35 @@
       <h1 class="serif">千里江山</h1>
       <p class="serif">选一幅，铺满屏幕，看画卷慢慢展开，池鱼自在游动，或随镜头飞过山海。</p>
     </div>
-    <label class="auto"><input type="checkbox" id="autoChk"> 轮播：每幅看完自动换下一幅</label>
+    <div class="hstack">
+      <label class="auto"><input type="checkbox" id="autoChk"> 轮播：每幅看完自动换下一幅</label>
+      <div class="collect" id="collect"></div>
+    </div>
   </header>
+  <section id="howto" aria-label="怎么玩">
+    <div class="hhead"><h2 class="serif">不只是看画</h2><span>画里的人会说话、会斗嘴，天上会下雪、会飞雁，还藏着彩蛋</span><button id="howClose" title="收起">收起</button></div>
+    <div class="hgrid">
+      <div class="hcard hot"><i>戏</i><b>画中小剧场</b><p>卷到名场面，画卷停下、镜头推近，画中人像《两小儿辩日》那样你一言我一语。六幅画共 11 折。</p></div>
+      <div class="hcard"><i>言</i><b>画中人说话</b><p>画上会冒出对话气泡。看到红色「戏」字印，点一下人物就开演。</p></div>
+      <div class="hcard"><i>雪</i><b>天气与月夜</b><p>随季节落雪、飘花、萤火；入夜变成月色，不时有雁群飞过。</p></div>
+      <div class="hcard"><i>问</i><b>画中问答</b><p>看一会儿，右下角会出一道小题，答完有解说。</p></div>
+      <div class="hcard"><i>印</i><b>全屏彩蛋</b><p>全屏时画卷会「开卷」；看得久了，一位爱盖章的贵客会来访。</p></div>
+    </div>
+    <div class="hcta"><button id="howPlay" class="primary">▶ 先看一折小剧场：《清明上河图》· 桥上抬杠</button><span>或者往下挑一幅，看画时点右上角「✦ 趣味」能看本卷全部剧目</span></div>
+  </section>
+  <button id="howOpen" hidden>✦ 怎么玩</button>
   <main id="cards"></main>
-  <footer>名画图像均来自 Wikimedia Commons 上的公有领域扫描（原作年代久远，按 PD-Art 规则复制品不产生新版权），未使用故宫「名画记」影像。动态场景多由代码实时绘制，其中「碧水锦鲤」来自 koipond（<a href="scenes/licenses/koipond-LICENSE.txt">MIT</a>），「像素锦鲤池」来自 nagomi（<a href="scenes/licenses/nagomi-LICENSE.txt">PolyForm Noncommercial，仅限非商用</a>）；「水墨十景」来自 Leonxlnx 的 <a href="https://github.com/Leonxlnx/shanshui" target="_blank" rel="noopener">Shanshui</a>（<a href="scenes/licenses/shanshui-LICENSE.txt">MIT</a>），「中秋水墨」来自 syydaniel 的 <a href="https://github.com/syydaniel/midautumn-shanshui" target="_blank" rel="noopener">中秋水墨山水</a>（<a href="scenes/licenses/midautumn-shanshui-LICENSE.txt">MIT</a>），两件以视频循环播放。「航拍实景」八段为真实拍摄，素材来自 <a href="https://coverr.co/" target="_blank" rel="noopener">Coverr</a>（<a href="scenes/licenses/coverr-LICENSE.txt">许可说明</a>）和 <a href="https://mixkit.co/" target="_blank" rel="noopener">Mixkit</a>（<a href="scenes/licenses/mixkit-LICENSE.txt">许可说明</a>），剪成循环播放，每段出处见卡片。<br>展示中：移动鼠标出现控件 · ← → 换画 · Esc 返回 · 空格暂停 · F 全屏</footer>
+  <footer>名画图像均来自 Wikimedia Commons 上的公有领域扫描（原作年代久远，按 PD-Art 规则复制品不产生新版权），未使用故宫「名画记」影像。动态场景多由代码实时绘制，其中「碧水锦鲤」来自 koipond（<a href="scenes/licenses/koipond-LICENSE.txt">MIT</a>），「像素锦鲤池」来自 nagomi（<a href="scenes/licenses/nagomi-LICENSE.txt">PolyForm Noncommercial，仅限非商用</a>）；「水墨十景」来自 Leonxlnx 的 <a href="https://github.com/Leonxlnx/shanshui" target="_blank" rel="noopener">Shanshui</a>（<a href="scenes/licenses/shanshui-LICENSE.txt">MIT</a>），「中秋水墨」来自 syydaniel 的 <a href="https://github.com/syydaniel/midautumn-shanshui" target="_blank" rel="noopener">中秋水墨山水</a>（<a href="scenes/licenses/midautumn-shanshui-LICENSE.txt">MIT</a>），两件以视频循环播放。「航拍实景」八段为真实拍摄，素材来自 <a href="https://coverr.co/" target="_blank" rel="noopener">Coverr</a>（<a href="scenes/licenses/coverr-LICENSE.txt">许可说明</a>）和 <a href="https://mixkit.co/" target="_blank" rel="noopener">Mixkit</a>（<a href="scenes/licenses/mixkit-LICENSE.txt">许可说明</a>），剪成循环播放，每段出处见卡片。<br>展示中：移动鼠标出现控件 · ← → 换画 · Esc 返回 · 空格暂停 · F 全屏<br>看名画时：拖动或滚轮卷动画面 · ↑ ↓ 调速 · G 导览开关 · 底部小地图可点选跳转 · 卷到名场面会上演「画中小剧场」，点画中人物也能开演 · 右上角「✦ 趣味」调天气、夜色、古琴声</footer>
 </section>
 
 <section id="viewer" hidden>
   <div id="stage"><div id="strip"></div></div>
+  <div id="tour" class="float pt-only" aria-live="polite"><b></b><p></p><small></small></div>
+  <div id="toast"></div>
   <div id="ctl">
     <button class="tl" id="backBtn" title="返回选择页（Esc）">← 返回</button>
-    <div class="tr"><button id="autoBtn" title="每幅看完自动换下一幅">轮播</button><button id="fsBtn" title="全屏（F）">全屏</button></div>
+    <div class="tr"><button id="speedBtn" class="pt-only" title="卷动速度（↑ ↓）">1×</button><button id="tourBtn" class="pt-only" title="卷到名场面时停一停、出说明（G）">导览</button><button id="autoBtn" title="每幅看完自动换下一幅">轮播</button><button id="fsBtn" title="全屏（F）">全屏</button></div>
+    <div id="mini" class="pt-only" title="整卷缩影：点或拖动跳到那里"><img alt=""><div class="win"></div></div>
     <div class="bc">
       <button id="prevBtn" title="上一幅（←）">‹</button>
       <div class="name"><b class="serif" id="nmTitle"></b><small id="nmSub"></small></div>
@@ -114,27 +212,53 @@
   </div>
 </section>
 
-<script src="paintings.js?v=2"></script>
+<script src="paintings.js?v=3"></script>
+<script src="guides.js?v=5"></script>
+<script src="fun.js?v=5"></script>
 <script>
 // 按大类分组；group 漏写或写错的归到末尾「其他」，不会从页面上消失。LIST 是分组后的顺序，左右切换和轮播都用它
 const GROUPS = window.GROUPS.map(g => ({ ...g, items: window.PAINTINGS.filter(p => p.group === g.id) }));
 GROUPS.push({ id: 'other', title: '其他', items: window.PAINTINGS.filter(p => !window.GROUPS.some(g => g.id === p.group)) });
 const LIST = GROUPS.flatMap(g => g.items), BY = Object.fromEntries(LIST.map(p => [p.id, p]));
+const GUIDES = window.GUIDES || {};
 const TILE = 1024;
 const q = new URLSearchParams(location.search);
 const BASE_SPEED = +(q.get('speed') || 16);   // 每 1000px 窗口高度下的 CSS px/秒
 const LTR = q.get('dir') === 'ltr';             // 手卷默认从右往左看
+const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];         // ↑ ↓ 调速的档位（BASE_SPEED 的倍数）
+const DWELL = 6;                                // 导览注点经过中线时停留的秒数
 const $ = id => document.getElementById(id);
 const gallery = $('gallery'), viewer = $('viewer'), stage = $('stage'), strip = $('strip'), ctl = $('ctl');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// ---------- 轮播开关（选择页和展示页共用，记在本地） ----------
+// ---------- 本机记录：轮播开关、速度、导览开关、看完的画 ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
 let auto = localStorage.getItem('qj-auto') === '1';
 function setAuto(v) { auto = v; localStorage.setItem('qj-auto', v ? '1' : '0'); $('autoChk').checked = v;
   $('autoBtn').classList.toggle('on', v); $('autoBtn').textContent = v ? '轮播 · 开' : '轮播 · 关'; }
 $('autoChk').addEventListener('change', e => setAuto(e.target.checked));
 $('autoBtn').addEventListener('click', () => setAuto(!auto));
 setAuto(auto);
+
+let speedIdx = SPEEDS.indexOf(store.get('qj-speed', 1)); if (speedIdx < 0) speedIdx = SPEEDS.indexOf(1);
+function setSpeed(i, say) { speedIdx = clamp(i, 0, SPEEDS.length - 1); store.set('qj-speed', SPEEDS[speedIdx]);
+  $('speedBtn').textContent = SPEEDS[speedIdx] + '×'; $('speedBtn').classList.toggle('on', SPEEDS[speedIdx] !== 1);
+  if (say) toast(`卷动速度 ${SPEEDS[speedIdx]}×`, speedIdx === 0 ? '已是最慢' : speedIdx === SPEEDS.length - 1 ? '已是最快' : '↑ 加快 · ↓ 放慢'); }
+$('speedBtn').addEventListener('click', () => setSpeed((speedIdx + 1) % SPEEDS.length, true));
+setSpeed(speedIdx);
+
+let tourOn = store.get('qj-tour', true);
+function setTour(v, say) { tourOn = v; store.set('qj-tour', v); $('tourBtn').classList.toggle('on', v); $('tourBtn').textContent = v ? '导览 · 开' : '导览 · 关';
+  if (!v) { dwell = 0; showTour(null); } drawMiniDots();
+  if (say) toast(v ? '导览已开' : '导览已关', v ? '卷到名场面会停一停，并在左上角说明' : '画卷不停顿，也不出说明'); }
+$('tourBtn').addEventListener('click', () => setTour(!tourOn, true));
+
+const seen = new Set(store.get('qj-seen', []));
+function markSeen(id) { if (!seen.has(id)) { seen.add(id); store.set('qj-seen', [...seen]); } }
 
 // ---------- 选择页 ----------
 const cardHTML = p => `
@@ -147,7 +271,7 @@ const cardHTML = p => `
         <p class="intro">${esc(p.intro)}</p>
       </div>
     </a>
-    <div class="meta"><span class="tag">${p.type === 'scene' ? p.tag || '实时' : p.orient === 'v' ? '立轴' : '手卷'}</span>
+    <div class="meta"><span class="prog"><span class="tag">${p.type === 'scene' ? p.tag || '实时' : p.orient === 'v' ? '立轴' : '手卷'}</span>${p.type === 'painting' ? `<span id="prog-${p.id}" class="prog"></span>` : ''}</span>
       <span>${esc(p.license)}${p.source ? ` · <a href="${esc(p.source)}" target="_blank" rel="noopener">来源</a>` : ''}</span></div>
   </div>`;
 $('cards').innerHTML = GROUPS.filter(g => g.items.length).map(g => `
@@ -156,9 +280,32 @@ $('cards').innerHTML = GROUPS.filter(g => g.items.length).map(g => `
     <div class="grid">${g.items.map(cardHTML).join('')}</div>
   </section>`).join('');
 
+// 卡片上的「已观」小印，和页头的总进度；回到选择页时刷新
+function renderProgress() {
+  const paints = LIST.filter(p => p.type === 'painting');
+  for (const p of paints) { const el = $('prog-' + p.id), n = GUIDES[p.id]?.play?.length || 0;
+    if (el) el.innerHTML = (n ? `<span class="chip play" title="卷中有 ${n} 折画中小剧场">小剧场 ${n} 折</span>` : '') + (seen.has(p.id) ? '<span class="chip" title="完整看过一遍">已观</span>' : ''); }
+  const s = paints.filter(p => seen.has(p.id)).length;
+  $('collect').innerHTML = `已观 <b>${s}</b>/${paints.length} 幅` + (window.FUN?.stats?.() || '');
+}
+renderProgress();
+
+// 首页「怎么玩」：可以收起，记在本机
+function setHow(open) { $('howto').hidden = !open; $('howOpen').hidden = open; store.set('qj-how', open); }
+setHow(store.get('qj-how', true));
+$('howClose').onclick = () => setHow(false);
+$('howOpen').onclick = () => setHow(true);
+$('howPlay').onclick = () => { sessionStorage.setItem('qj-autoplay', 'qingming:0'); fromGallery = true; go('qingming'); };
+
+// ---------- 提示语 ----------
+let toastT;
+function toast(text, sub, ms = 1600) { const t = $('toast'); t.innerHTML = esc(text) + (sub ? `<small>${esc(sub)}</small>` : ''); t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+
 // ---------- 展示引擎 ----------
-let P = null, level, scale, tileCss, count, paintLen, viewLen, pos = 0, maxPos = 0, dirSign = -1;
+let P = null, G = {}, level, scale, tileCss, count, paintLen, viewLen, crossLen, pos = 0, maxPos = 0, dirSign = -1;
 let tiles = new Map(), raf = 0, last = 0, paused = false, phase = 'intro', phaseT = 0;
+let dwell = 0, idleT2 = 1e9, vel = 0, glide = null, drag = null;
 
 function setup(keepFrac) {
   const vw = innerWidth, vh = innerHeight, dpr = devicePixelRatio || 1, H = P.orient === 'h';
@@ -166,7 +313,7 @@ function setup(keepFrac) {
   const lv = P.levels.slice().sort((a, b) => a - b);
   level = lv.find(l => l >= need) || lv[lv.length - 1];
   const levelLen = Math.round((H ? P.w / P.h : P.h / P.w) * level);   // 当前档位沿移动方向的像素长度
-  scale = cross / level; tileCss = TILE * scale; paintLen = levelLen * scale;
+  scale = cross / level; tileCss = TILE * scale; paintLen = levelLen * scale; crossLen = cross;
   count = Math.ceil(levelLen / TILE);
   viewLen = H ? vw : vh;
   clearTiles();
@@ -176,6 +323,7 @@ function setup(keepFrac) {
   maxPos = Math.max(0, paintLen - viewLen);
   dirSign = H && !LTR ? -1 : 1;                 // 手卷从卷首（右端）往左，立轴从上往下
   pos = keepFrac != null ? keepFrac * maxPos : startPos();
+  layoutMarks(); layoutMini();
 }
 const startPos = () => dirSign < 0 ? maxPos : 0;
 const atEnd = () => dirSign < 0 ? pos <= 0 : pos >= maxPos;
@@ -189,7 +337,7 @@ function wantTile(i) {
   img.style[P.orient === 'h' ? 'left' : 'top'] = (i * tileCss) + 'px';
   img.src = `tiles/${P.id}/${P.orient === 'h' ? 'h' : 'w'}${level}/${String(i).padStart(3, '0')}.jpg`;
   tiles.set(i, img);
-  img.decode().then(() => { if (tiles.get(i) === img) strip.appendChild(img); }, () => {});
+  img.decode().then(() => { if (tiles.get(i) === img) strip.prepend(img); }, () => {});   // prepend：瓦片总在标记下面
 }
 
 function updateTiles() {
@@ -204,39 +352,158 @@ function updateTiles() {
 function place() {
   const dpr = devicePixelRatio || 1, v = -Math.round(pos * dpr) / dpr;
   strip.style.transform = P.orient === 'h' ? `translate3d(${v}px,0,0)` : `translate3d(0,${v}px,0)`;
+  placeMini();
 }
+
+// 原图比例坐标 → 画卷上的像素：a 沿移动方向，c 沿另一边
+const toPx = (x, y) => P.orient === 'h' ? { a: x * paintLen, c: y * crossLen } : { a: y * paintLen, c: x * crossLen };
+const markAt = (el, x, y) => { const { a, c } = toPx(x, y); el.style.left = (P.orient === 'h' ? a : c) + 'px'; el.style.top = (P.orient === 'h' ? c : a) + 'px'; };
 
 function frame(t) {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t;
+  // 手动：拖动中由指针直接改 pos；松手后带惯性滑行；「提示」和小地图点选是平滑滑过去
+  if (glide != null) { pos += (glide - pos) * Math.min(1, dt * 3.2); if (Math.abs(glide - pos) < 1) { pos = glide; glide = null; } idleT2 = 0; }
+  else if (!drag && Math.abs(vel) > 8) { pos += vel * dt; vel *= Math.pow(0.05, dt); idleT2 = 0; if (pos <= 0 || pos >= maxPos) vel = 0; }
+  else if (!drag) { vel = 0; idleT2 += dt; }
+  pos = clamp(pos, 0, maxPos);
   if (!paused) {
     phaseT += dt;
     if (phase === 'run') {
-      pos += dirSign * BASE_SPEED * innerHeight / 1000 * dt;
-      if (atEnd()) { pos = dirSign < 0 ? 0 : maxPos; phase = 'hold'; phaseT = 0; }
+      const free = !drag && glide == null && !vel && idleT2 > 1.5 && !window.FUN?.busy?.();   // 手一离开 1.5 秒后自动卷动接着走
+      if (free && dwell > 0) dwell -= dt;
+      else if (free) {
+        const c0 = pos + viewLen / 2;
+        pos = clamp(pos + dirSign * BASE_SPEED * SPEEDS[speedIdx] * innerHeight / 1000 * dt, 0, maxPos);
+        const c1 = pos + viewLen / 2;
+        window.FUN?.cross?.(c0, c1);
+        if (tourOn && G.tour) for (const s of G.tour) { const a = toPx(s[0], s[1]).a; if ((a - c0) * (a - c1) < 0) { dwell = DWELL / Math.sqrt(SPEEDS[speedIdx]); break; } }
+        if (atEnd()) { pos = dirSign < 0 ? 0 : maxPos; phase = 'hold'; phaseT = 0; markSeen(P.id); }
+      }
     } else if (phase === 'intro' && phaseT > 0.6) { stage.classList.add('on'); if (phaseT > 2.4) { phase = 'run'; phaseT = 0; } }
     else if (phase === 'hold' && phaseT > 4) { stage.classList.remove('on'); phase = 'fade'; phaseT = 0; }
     else if (phase === 'fade' && phaseT > 1.8) {
-      if (auto) { go(step(1), true); return; }   // 轮播：换下一幅
-      pos = startPos(); phase = 'intro'; phaseT = 0; // 柔和回到开头
+      if (auto) { carouselNext = true; go(step(1), true); return; }   // 轮播：换下一幅
+      pos = startPos(); phase = 'intro'; phaseT = 0; dwell = 0; window.FUN?.rewind?.(); // 柔和回到开头
     }
   }
-  updateTiles(); place();
+  updateTiles(); place(); updateTour();
 }
+
+// 用户一动手：画面立刻亮出来，状态回到「卷动中」
+function wake() { idleT2 = 0; dwell = 0; if (phase !== 'run') { phase = 'run'; phaseT = 0; } stage.classList.add('on'); }
 
 function step(d) { const i = LIST.indexOf(P); return LIST[(i + d + LIST.length) % LIST.length].id; }
 
 function start(id) {
-  P = BY[id];
+  P = BY[id]; G = GUIDES[id] || {};
   document.title = `${P.title} · 千里江山`;
   $('nmTitle').textContent = P.title;
   $('nmSub').innerHTML = `${esc(P.artist)}${P.source ? ` · <a href="${esc(P.source)}" target="_blank" rel="noopener">${P.type === 'scene' ? '出处' : 'Wikimedia Commons'}</a>` : ''} · ${esc(P.license)}`;
-  closeScene();
-  if (P.type === 'scene') { cancelAnimationFrame(raf); raf = 0; clearTiles(); paused = false; openScene(P); return; }
-  setup(); phase = 'intro'; phaseT = 0; last = 0; paused = false;
+  closeScene(); showTour(null); carouselNext = false; window.FUN?.start?.();
+  const isScene = P.type === 'scene';
+  viewer.classList.toggle('scene', isScene); stage.classList.toggle('paint', !isScene);
+  $('tourBtn').hidden = !G.tour;
+  if (isScene) { cancelAnimationFrame(raf); raf = 0; clearTiles(); clearMarks(); paused = false; openScene(P); return; }
+  $('mini').querySelector('img').src = `tiles/${P.id}/mini.jpg`;
+  buildMarks();
+  setup(); phase = 'intro'; phaseT = 0; last = 0; paused = false; dwell = 0; vel = 0; glide = null; idleT2 = 1e9;
   updateTiles(); place();
   cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
 }
+
+// ---------- 画上的标记：导览光圈 ----------
+let rings = [];
+function clearMarks() { strip.querySelectorAll('.mark').forEach(m => m.remove()); rings = []; }
+function buildMarks() {
+  clearMarks();
+  rings = (G.tour || []).map(() => { const r = document.createElement('div'); r.className = 'mark ring'; strip.appendChild(r); return r; });
+}
+function layoutMarks() { (G.tour || []).forEach((s, i) => rings[i] && markAt(rings[i], s[0], s[1])); }
+
+// ---------- 导览：离画面中线最近、且在视窗中部的注点出卡片 ----------
+let tourCur = -1;
+function updateTour() {
+  if (!tourOn || !G.tour || phase === 'fade' || window.FUN?.busy?.()) return showTour(null);
+  const c = pos + viewLen / 2; let best = -1, bd = viewLen * 0.36;
+  G.tour.forEach((s, i) => { const d = Math.abs(toPx(s[0], s[1]).a - c); if (d < bd) { bd = d; best = i; } });
+  showTour(best);
+}
+function showTour(i) {
+  if (i === tourCur || (i == null && tourCur === -1)) return;
+  rings.forEach((r, k) => r.classList.toggle('on', k === i));
+  const box = $('tour');
+  if (i == null || i < 0) { tourCur = -1; box.classList.remove('show'); return; }
+  tourCur = i; const s = G.tour[i];
+  box.querySelector('b').textContent = s[2]; box.querySelector('p').textContent = s[3];
+  box.querySelector('small').textContent = `导览 ${i + 1} / ${G.tour.length}（按卷动顺序） · G 关闭`;
+  box.classList.add('show');
+}
+
+// ---------- 小地图 ----------
+const mini = $('mini'), miniWin = mini.querySelector('.win');
+let mw = 0, mh = 0;
+function layoutMini() {
+  const H = P.orient === 'h';
+  const bw = H ? Math.min(innerWidth * 0.86, 1000) : Math.min(160, innerWidth * 0.3), bh = H ? 56 : Math.min(innerHeight * 0.5, 360);
+  const s = Math.min(bw / P.w, bh / P.h); mw = P.w * s; mh = P.h * s;
+  mini.className = H ? 'pt-only' : 'pt-only v'; mini.style.width = mw + 'px'; mini.style.height = mh + 'px';
+  mini.hidden = maxPos < 2;
+  drawMiniDots();
+}
+function placeMini() {
+  if (mini.hidden || !paintLen) return;
+  const f0 = pos / paintLen, f1 = viewLen / paintLen;
+  if (P.orient === 'h') Object.assign(miniWin.style, { left: f0 * mw + 'px', width: f1 * mw + 'px', top: '0', height: mh + 'px' });
+  else Object.assign(miniWin.style, { top: f0 * mh + 'px', height: f1 * mh + 'px', left: '0', width: mw + 'px' });
+}
+function drawMiniDots() {
+  mini.querySelectorAll('.dot').forEach(d => d.remove());
+  if (!P || P.type !== 'painting') return;
+  const add = (x, y, cls, title) => { const d = document.createElement('i'); d.className = 'dot ' + cls; d.title = title; d.style.left = x * mw + 'px'; d.style.top = y * mh + 'px'; if (cls === 'play') d.textContent = '戏'; mini.appendChild(d); return d; };
+  if (tourOn) (G.tour || []).forEach(s => add(s[0], s[1], '', s[2]));
+  (G.play || []).forEach(pl => { const c = Object.values(pl.cast), x = c.reduce((t, v) => t + v[0], 0) / c.length, y = c.reduce((t, v) => t + v[1], 0) / c.length;
+    const d = add(x, y, 'play', '小剧场：' + pl.title); });
+}
+function miniJump(e, smooth) {
+  const r = mini.getBoundingClientRect(), f = P.orient === 'h' ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
+  const to = clamp(f * paintLen - viewLen / 2, 0, maxPos); wake(); vel = 0;
+  if (smooth) glide = to; else { glide = null; pos = to; }
+}
+let miniDrag = false;
+mini.addEventListener('pointerdown', e => { if (!P || P.type !== 'painting' || window.FUN?.busy?.()) return; miniDrag = true; mini.setPointerCapture(e.pointerId); miniJump(e, true); e.stopPropagation(); });
+mini.addEventListener('pointermove', e => { if (miniDrag) { miniJump(e, false); poke(); } });
+mini.addEventListener('pointerup', () => miniDrag = false);
+mini.addEventListener('pointercancel', () => miniDrag = false);
+
+// ---------- 拖动、滚轮、点按 ----------
+stage.addEventListener('pointerdown', e => {
+  if (!P || P.type !== 'painting' || e.button > 0) return;
+  if (window.FUN?.busy?.()) return FUN.tap(e.clientX, e.clientY);   // 小剧场中：点一下 = 下一句
+  stage.setPointerCapture(e.pointerId); stage.classList.add('drag');
+  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }; vel = 0; glide = null;
+});
+stage.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const d = P.orient === 'h' ? e.clientX - drag.x : e.clientY - drag.y, now = performance.now(), dt = Math.max(1, now - drag.t) / 1000;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; wake(); }
+  if (drag.moved) { pos = clamp(pos - d, 0, maxPos); vel = vel * 0.6 + (-d / dt) * 0.4; idleT2 = 0; }
+  drag.x = e.clientX; drag.y = e.clientY; drag.t = now;
+});
+function endDrag(e, cancel) {
+  if (!drag) return; const d = drag; drag = null; stage.classList.remove('drag');
+  if (performance.now() - d.t > 90) vel = 0;       // 停住再松手就不滑行
+  if (!d.moved && !cancel) window.FUN?.tap?.(e.clientX, e.clientY);
+}
+stage.addEventListener('pointerup', e => endDrag(e));
+stage.addEventListener('pointercancel', e => endDrag(e, true));
+stage.addEventListener('wheel', e => {
+  if (!P || P.type !== 'painting') return; e.preventDefault(); if (window.FUN?.busy?.()) return;
+  const k = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? viewLen : 1;
+  const d = P.orient === 'h' ? (e.deltaX + dirSign * e.deltaY) * k : (e.deltaY + e.deltaX) * k;   // 手卷：滚轮往下 = 顺着看画方向往前
+  wake(); vel = 0; glide = null; pos = clamp(pos + d, 0, maxPos); poke();
+}, { passive: false });
+
 
 // ---------- 动态场景：进入时才加载脚本、建画布，离开就销毁 ----------
 let scene = null, sceneT = 0, sceneLeft = 0;
@@ -252,56 +519,66 @@ async function openScene(p) {
   scene = { api, cv }; if (paused) api.pause(true);
   stage.classList.add('on');
   sceneLeft = p.dur || 120;                     // 轮播开着时，停留 dur 秒后换下一幅；没开就一直放
-  sceneT = setInterval(() => { if (auto && !paused && !document.hidden && --sceneLeft <= 0) { clearInterval(sceneT); go(step(1), true); } }, 1000);
+  sceneT = setInterval(() => { if (auto && !paused && !document.hidden && --sceneLeft <= 0) { clearInterval(sceneT); carouselNext = true; go(step(1), true); } }, 1000);
 }
 function closeScene() { clearInterval(sceneT); if (scene) { scene.api.destroy(); scene.cv.remove(); scene = null; } }
 stage.addEventListener('click', e => scene?.api.tap?.(e.clientX, e.clientY));
 
-function stop() { clearTimeout(switching); closeScene(); cancelAnimationFrame(raf); raf = 0; clearTiles(); P = null; stage.classList.remove('on'); }
+function stop() { window.FUN?.stop?.(); clearTimeout(switching); closeScene(); cancelAnimationFrame(raf); raf = 0; clearTiles(); clearMarks(); showTour(null); P = null; stage.classList.remove('on'); }
 
 // ---------- 路由：#id 进展示页，没有 hash 回选择页 ----------
-let fromGallery = false, switching = 0;
+let fromGallery = false, switching = 0, carouselNext = false;
 function route() {
   const id = decodeURIComponent(location.hash.slice(1));
   if (BY[id]) {
     gallery.hidden = true; viewer.hidden = false;
     if (P && P.id === id) return;
     clearTimeout(switching);
-    if (P) { stage.classList.remove('on'); switching = setTimeout(() => start(id), 700); }   // 先淡出再换画
+    if (P && carouselNext && window.FUN?.veil) { showTour(null); FUN.veil(BY[id], () => { if (decodeURIComponent(location.hash.slice(1)) === id && P?.id !== id) start(id); }); }   // 轮播：宣纸晕开的过场
+    else if (P) { stage.classList.remove('on'); showTour(null); switching = setTimeout(() => start(id), 700); }   // 先淡出再换画
     else start(id);
+    carouselNext = false;
     poke();
   } else {
     stop(); viewer.hidden = true; gallery.hidden = false; document.title = '千里江山 · 传世名画与动态场景';
+    renderProgress();
   }
 }
 function go(id, replace) { replace ? location.replace('#' + id) : (location.hash = id); }
 function back() { if (fromGallery) history.back(); else { history.replaceState(null, '', location.pathname + location.search); route(); } fromGallery = false; }
 document.addEventListener('click', e => { if (e.target.closest('a.open')) fromGallery = true; });
 addEventListener('hashchange', route);
+viewer.addEventListener('scroll', () => { viewer.scrollTop = 0; viewer.scrollLeft = 0; });
 
 // ---------- 控件：动一下鼠标或按键时浮现，几秒不动自动隐藏 ----------
 let idleT;
 function poke() { ctl.classList.add('show'); viewer.classList.remove('idle'); clearTimeout(idleT);
-  idleT = setTimeout(() => { ctl.classList.remove('show'); viewer.classList.add('idle'); }, 3000); }
+  idleT = setTimeout(() => { if (miniDrag) return poke(); ctl.classList.remove('show'); viewer.classList.add('idle'); }, 3000); }
 viewer.addEventListener('mousemove', poke);
 viewer.addEventListener('touchstart', poke, { passive: true });
 $('backBtn').onclick = back;
 $('prevBtn').onclick = () => go(step(-1), true);
 $('nextBtn').onclick = () => go(step(1), true);
 $('fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+setTour(tourOn);
 
 addEventListener('keydown', e => {
   if (viewer.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
   poke();
+  if (window.FUN?.busy?.() && [' ', 'Enter', 'Escape'].includes(e.key)) { e.preventDefault(); return e.key === 'Escape' ? FUN.skip() : FUN.next(); }
+  const pt = P?.type === 'painting';
   if (e.key === 'ArrowLeft') go(step(-1), true);
   else if (e.key === 'ArrowRight') go(step(1), true);
-  else if (e.key === 'Escape') { if (!document.fullscreenElement) back(); }
-  else if (e.key === ' ') { paused = !paused; scene?.api.pause(paused); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' && pt) { setSpeed(speedIdx + 1, true); e.preventDefault(); }
+  else if (e.key === 'ArrowDown' && pt) { setSpeed(speedIdx - 1, true); e.preventDefault(); }
+  else if (e.key === 'Escape') { if (!$('funBox').hidden) $('funBtn').click(); else if (!document.fullscreenElement) back(); }
+  else if (e.key === ' ') { paused = !paused; scene?.api.pause(paused); e.preventDefault(); if (pt) toast(paused ? '已暂停' : '继续', paused ? '仍可拖动画面 · 空格继续' : ''); }
+  else if ((e.key === 'g' || e.key === 'G') && pt && G.tour) setTour(!tourOn, true);
   else if (e.key === 'f' || e.key === 'F') $('fsBtn').onclick();
 });
 
 let rT;
-addEventListener('resize', () => { if (!P) return; clearTimeout(rT); rT = setTimeout(() => { if (!P) return; if (P.type === 'scene') { scene?.api.resize(); return; } setup(maxPos ? pos / maxPos : null); updateTiles(); place(); }, 200); });
+addEventListener('resize', () => { if (!P) return; clearTimeout(rT); rT = setTimeout(() => { if (!P) return; if (P.type === 'scene') { scene?.api.resize(); return; } window.FUN?.skip?.(); setup(maxPos ? pos / maxPos : null); updateTiles(); place(); }, 200); });
 
 // 旧链接 ?p=xxx 兼容
 if (!location.hash && BY[q.get('p')]) history.replaceState(null, '', '#' + q.get('p'));
