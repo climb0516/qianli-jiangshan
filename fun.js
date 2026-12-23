@@ -97,6 +97,18 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   #viewer.theater #stage.paint { cursor: pointer; }
   .mark.bubble.play { z-index: 4; }
   .mark.bubble.play span { font-size: 19px; border-width: 2px; box-shadow: 0 8px 22px rgba(0,0,0,.4); }
+  /* 画中人动起来：把人物那一小块画剪下来叠在原处，脚底不动，只让上身晃 */
+  .mark.puppet { position: absolute; overflow: hidden; pointer-events: none; transform: none; transform-origin: 50% 92%; z-index: 1; will-change: transform;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent), linear-gradient(transparent, #000 9%, #000 91%, transparent); -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent), linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-composite: intersect; }
+  .mark.puppet img { position: absolute; max-width: none; }
+  .mark.puppet.idle { animation: pbreathe 3.4s ease-in-out infinite; }
+  .mark.puppet.talk { animation: pchat .34s ease-in-out infinite alternate; }
+  .mark.puppet.nod { animation: pnod .5s ease-in-out 2; }
+  .mark.puppet.dbg { outline: 2px solid red; -webkit-mask-image: none; mask-image: none; }
+  @keyframes pbreathe { 0%, 100% { transform: none; } 50% { transform: scale(1.01, 1.04); } }
+  @keyframes pchat { from { transform: rotate(-2.2deg) scale(1.01, 1.02); } to { transform: translateY(-3%) rotate(2.2deg) scale(1.03, 1.08); } }
+  @keyframes pnod { 0%, 100% { transform: none; } 50% { transform: rotate(3deg) scale(1.02, 1.05); } }
   .mark.bubble.play span i { display: block; font: 600 12px/1.2 -apple-system, "PingFang SC", sans-serif; color: #a8803e; letter-spacing: .15em; margin-bottom: 2px; }
   /* 画上的「戏」字印：点我开演 */
   .cue { position: absolute; transform: translate(-50%, calc(-100% - 10px)); pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 8px; white-space: nowrap;
@@ -213,7 +225,12 @@ const layer = $('bubbleLayer');
 function addBubble(el, x, y) { el._x = x; el._y = y; layer.appendChild(el); bubbles.add(el); placeBubbles(); }
 function placeBubbles() {
   if ((!bubbles.size && !cues.size) || !isPaint()) return;
-  const tf = getComputedStyle(stageEl).transform, m = tf && tf !== 'none' ? new DOMMatrix(tf) : null, H = P.orient === 'h';
+  const cs = getComputedStyle(stageEl), tf = cs.transform, H = P.orient === 'h';
+  let m = null;
+  if (tf && tf !== 'none') {   // 计算出来的 transform 不含 transform-origin，要自己补上：先移到原点，缩放，再移回去
+    const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat);
+    m = new DOMMatrix().translate(ox, oy).multiply(new DOMMatrix(tf)).translate(-ox, -oy);
+  }
   for (const el of [...bubbles, ...cues.values()]) {
     const p = toPx(el._x, el._y); let x = H ? p.a - pos : p.c, y = H ? p.c : p.a - pos;
     if (m) ({ x, y } = m.transformPoint(new DOMPoint(x, y)));
@@ -277,6 +294,37 @@ FUN.cross = (c0, c1) => {
   if (!S.play || !G.play || play) return;
   G.play.forEach((pl, i) => { if (played.has(i)) return; const a = castBox(pl).a; if ((a - c0) * (a - c1) < 0) startPlay(i); });
 };
+// 让剧中人动起来：从已经加载的瓦片里剪出人物那一小块，叠在原位做动画
+// 剧本里 fig: { 角色: [x0, y0, x1, y1] } 是人物在原图上的框（比例坐标）；没有框的角色（山、水、旁白）不动
+function makePuppet(box) {
+  const p0 = toPx(box[0], box[1]), p1 = toPx(box[2], box[3]), H = P.orient === 'h';
+  let L = Math.min(H ? p0.a : p0.c, H ? p1.a : p1.c), T = Math.min(H ? p0.c : p0.a, H ? p1.c : p1.a);
+  let w = Math.abs((H ? p1.a - p0.a : p1.c - p0.c)), h = Math.abs((H ? p1.c - p0.c : p1.a - p0.a));
+  const px = w * .18, py = h * .1; L -= px; T -= py; w += px * 2; h += py * 2;   // 四周留点边，给羽化用
+  const el = document.createElement('div'); el.className = 'mark puppet idle';
+  Object.assign(el.style, { left: L + 'px', top: T + 'px', width: w + 'px', height: h + 'px', animationDelay: -Math.random() * 3 + 's' });
+  let n = 0;
+  for (const img of strip.querySelectorAll(':scope > img')) {
+    const il = img.offsetLeft, it = img.offsetTop, iw = img.offsetWidth, ih = img.offsetHeight;
+    if (!iw || il > L + w || il + iw < L || it > T + h || it + ih < T) continue;
+    const c = new Image(); c.src = img.src; Object.assign(c.style, { left: il - L + 'px', top: it - T + 'px', width: iw + 'px', height: ih + 'px' }); el.appendChild(c); n++;
+  }
+  if (!n) return null;
+  if (FUN.debugPuppet) el.classList.add('dbg');
+  strip.appendChild(el); return el;
+}
+function ensurePuppets(run) {
+  if (run.pups) return;
+  run.pups = {};
+  for (const [name, box] of Object.entries(run.pl.fig || {})) { const el = makePuppet(box); if (el) run.pups[name] = el; }
+}
+function puppetSpeak(run, who) {
+  ensurePuppets(run);
+  for (const [name, el] of Object.entries(run.pups)) { el.classList.remove('talk', 'nod'); el.classList.add('idle'); if (name === who) { el.classList.remove('idle'); el.classList.add('talk'); } }
+}
+function puppetQuiet(run, who) { const el = run.pups?.[who]; if (el) { el.classList.remove('talk'); el.classList.add('nod'); } }
+function clearPuppets(run) { if (run?.pups) for (const el of Object.values(run.pups)) el.remove(); }
+
 function startPlay(i) {
   if (play || !isPaint()) return;
   const pl = G.play[i], box = castBox(pl), run = { i, pl, k: -1, timer: 0, typing: 0, bub: null, box };
@@ -298,7 +346,7 @@ function startPlay(i) {
 }
 function nextLine() {
   const run = play; if (!run) return;
-  if (run.typing) { clearInterval(run.typing); run.typing = 0; run.fill(); return; }   // 正在打字：先一次显示完
+  if (run.typing) { clearInterval(run.typing); run.typing = 0; run.fill(); puppetQuiet(run, run.pl.lines[run.k][0]); return; }   // 正在打字：先一次显示完
   clearTimeout(run.timer);
   if (run.bub) { const b = run.bub; b.classList.add('out'); setTimeout(() => { b.remove(); bubbles.delete(b); }, 380); run.bub = null; }
   run.k++;
@@ -312,16 +360,18 @@ function nextLine() {
     el.innerHTML = `<span><i>${esc(who)}</i><b style="font-weight:400"></b></span>`; addBubble(el, pos2[0], pos2[1]); run.bub = el; bodyEl = el.querySelector('b');
   }
   const names = Object.keys(run.pl.cast); pluck(NOTES[5 + Math.max(0, names.indexOf(who)) * 2 % 6], .2);
+  puppetSpeak(run, who);
   let n = 0; const chars = [...text];
   run.fill = () => { sp.textContent = text; if (bodyEl) bodyEl.textContent = text; };
   run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join(''); sp.textContent = t; if (bodyEl) bodyEl.textContent = t;
-    if (n >= chars.length) { clearInterval(run.typing); run.typing = 0; } }, 55);
+    if (n >= chars.length) { clearInterval(run.typing); run.typing = 0; puppetQuiet(run, who); } }, 55);
   run.timer = setTimeout(nextLine, 1500 + chars.length * 55 + chars.length * 90);
 }
 function endPlay(instant) {
   const run = play; if (!run) return;
   clearTimeout(run.timer); clearInterval(run.typing); play = null;
   if (run.bub) { run.bub.remove(); bubbles.delete(run.bub); }
+  clearPuppets(run);
   stageEl.style.transform = ''; viewerEl.classList.remove('theater');
   if (instant) { stageEl.style.transformOrigin = ''; }
   dwell = 0; idleT2 = 0;
