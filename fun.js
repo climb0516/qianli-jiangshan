@@ -4,7 +4,7 @@
 // 也会改主脚本的 glide（平滑滑到某处）、vel、dwell、idleT2
 (() => {
 const FUN = window.FUN = {};
-const S = Object.assign({ play: true, talk: true, weather: 'auto', night: 'auto', sound: true, quiz: true }, safeJSON(localStorage.getItem('qj-fun')));
+const S = Object.assign({ play: true, talk: true, weather: 'auto', night: 'auto', sound: true, voice: true, quiz: true }, safeJSON(localStorage.getItem('qj-fun')));
 if (!localStorage.getItem('qj-snd2')) { S.sound = true; try { localStorage.setItem('qj-fun', JSON.stringify(S)); localStorage.setItem('qj-snd2', '1'); } catch {} }   // 声音改成默认开：老访客也打开一次
 function safeJSON(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
 const save = () => { try { localStorage.setItem('qj-fun', JSON.stringify(S)); } catch {} };
@@ -168,7 +168,7 @@ function renderFun() {
   const chips = (k, label, opts) => `<div class="r"><span>${label}</span><div class="chips">${opts.map(([v, t]) => `<button data-k="${k}" data-v="${v}" class="${S[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
   const plays = isPaint() && G.play ? playOrder().map(([i], k) => `<button data-play="${i}"><em>第${NUM[k] || k + 1}折</em>${esc(G.play[i].title)}</button>`).join('') : '';
   funBox.innerHTML = (plays ? `<h6>本卷小剧场 · 点一折直接开演</h6><div class="plays">${plays}</div>` : '') + tog('play', '画中小剧场') + tog('talk', '画中人随口一句') + chips('weather', '天气', [['auto', '随季节'], ['snow', '雪'], ['petal', '花'], ['rain', '雨'], ['firefly', '萤'], ['leaf', '叶'], ['none', '无']])
-    + chips('night', '夜色', [['auto', '随时辰'], ['day', '白天'], ['night', '月夜']]) + tog('sound', '古琴声') + tog('quiz', '画中问答')
+    + chips('night', '夜色', [['auto', '随时辰'], ['day', '白天'], ['night', '月夜']]) + tog('sound', '声音') + tog('voice', '人物配音') + tog('quiz', '画中问答')
     + `<button class="again" data-coach="1">重看新手引导</button><p class="egg">听说全屏看画久了，会有贵客来访……等不及的话，在键盘上敲 yulan，或者连点三下底部的画名。</p>`;
 }
 funBox.addEventListener('click', e => {
@@ -177,12 +177,13 @@ funBox.addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b) return;
   const k = b.dataset.k, v = b.dataset.v; S[k] = (k === 'weather' || k === 'night') ? v : v === '1'; save(); renderFun();
   if (k === 'sound') renderSnd();
+  if ((k === 'sound' || k === 'voice') && !S[k]) stopSpeech();
   if (k === 'sound' && S.sound) { ensureAudio(); pluck(NOTES[5], .3); setTimeout(() => pluck(NOTES[7], .25), 180); }
   if (k === 'weather') resetWeather(); if (k === 'night') applyNight(); if (k === 'talk' && !S.talk) clearBubbles(); if (k === 'quiz' && !S.quiz) hideQuiz();
 });
 const sndBtn = $('sndBtn');
 function renderSnd() { sndBtn.textContent = S.sound ? '声音 · 开' : '声音 · 关'; sndBtn.classList.toggle('on', S.sound); }
-sndBtn.addEventListener('click', () => { S.sound = !S.sound; save(); renderSnd(); if (!funBox.hidden) renderFun(); if (S.sound) arpeggio([5, 7, 9], .14, .26); });
+sndBtn.addEventListener('click', () => { S.sound = !S.sound; save(); renderSnd(); if (!S.sound) stopSpeech(); if (!funBox.hidden) renderFun(); if (S.sound) arpeggio([5, 7, 9], .14, .26); });
 renderSnd();
 // 浏览器要求先有一次点击/按键才能出声：第一次交互时把音频打开
 const unlock = () => { if (S.sound) ensureAudio(); removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
@@ -219,13 +220,46 @@ function thud(vol = .5) {     // 盖章：一声闷响
   const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(48, t + .18);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
 }
-// 剧中人说话的声音：圆润的木琴「嘟」声（正弦基音 + 一点很快消失的泛音），和古琴同一套五声音阶，听着和谐
-function woody(f, vol = .14, delay = 0) {
+// 剧中人每说一句，气泡冒出来时轻轻「叮」一声：像风铃，正弦基音加两个不协和的泛音，余音长、音量小；说话过程中不出声
+// ---------- 人物配音：用浏览器自带的中文语音朗读台词 ----------
+// 两种卡通腔调轮流分给角色：一种又高又快、活泼带劲；一种又低又慢、憨憨的。旁白用正常语速
+// 有多个中文语音（Mac 上有 Eddy、Reed、Grandpa、Flo、Shelley 等）时按角色挑不同的嗓子；女角色用女声
+const TONES = [
+  { pitch: 1.7, rate: 1.15, m: ['Eddy', 'Rocko', 'Reed'], f: ['Flo', 'Sandy', '婷婷'] },          // 活泼：又高又快
+  { pitch: .6, rate: .8, m: ['Grandpa', 'Reed', 'Rocko'], f: ['Grandma', 'Shelley', '婷婷'] },    // 憨憨：又低又慢
+  { pitch: 1.4, rate: 1.08, m: ['Rocko', 'Eddy'], f: ['Shelley', 'Flo', '婷婷'] },
+  { pitch: .8, rate: .88, m: ['Reed', 'Grandpa'], f: ['Sandy', 'Grandma', '婷婷'] },
+  { pitch: 1.2, rate: 1, m: ['Eddy', 'Reed'], f: ['婷婷', 'Flo'] }];
+const FEMALE = /宫|女|娘|执黑|执白|看棋/;
+const pickVoice = names => { for (const n of names) { const v = zhVoices.find(v => v.name.startsWith(n)); if (v) return v; } return zhVoices[0]; };
+let zhVoices = [];
+function loadVoices() {
+  if (!window.speechSynthesis) return;
+  const all = speechSynthesis.getVoices(), zh = all.filter(v => /^zh[-_](CN|Hans)/i.test(v.lang));
+  zhVoices = zh.length ? zh : all.filter(v => /^zh/i.test(v.lang));
+  zhVoices.sort((a, b) => (/Tingting|婷婷|Google/i.test(b.name) ? 1 : 0) - (/Tingting|婷婷|Google/i.test(a.name) ? 1 : 0));
+}
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.addEventListener?.('voiceschanged', loadVoices); }
+const canSpeak = () => S.sound && S.voice && window.speechSynthesis && zhVoices.length;
+function stopSpeech() { if (window.speechSynthesis) speechSynthesis.cancel(); }
+function speakLine(text, idx, who, onend) {
+  if (!canSpeak()) return false;
+  const say = text.replace(/（[^）]*）/g, '').replace(/[—…]+/g, '，').trim();   // 括号里是动作说明，不念
+  if (!say) return false;
+  const u = new SpeechSynthesisUtterance(say), tone = who === '旁白' ? { pitch: 1, rate: .95 } : who === '驴' ? { pitch: .3, rate: .75 } : TONES[idx % TONES.length];
+  u.lang = 'zh-CN'; u.voice = who === '旁白' ? pickVoice(['婷婷']) : who === '驴' ? pickVoice(['Grandpa', 'Reed']) : pickVoice(FEMALE.test(who) ? tone.f : tone.m); u.pitch = tone.pitch; u.rate = tone.rate; u.volume = 1;
+  u.onend = onend; u.onerror = onend;
+  stopSpeech(); speechSynthesis.speak(u); return true;
+}
+
+function chime(f, vol = .09) {
   if (!S.sound || !ensureAudio()) return;
-  const t = ac.currentTime + delay, g = ac.createGain(), o = ac.createOscillator(), o2 = ac.createOscillator(), g2 = ac.createGain();
-  o.type = 'sine'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 4; g2.gain.setValueAtTime(.22, t); g2.gain.exponentialRampToValueAtTime(.001, t + .09);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.001, t + .5);
-  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(master); o.start(t); o2.start(t); o.stop(t + .55); o2.stop(t + .55);
+  const t = ac.currentTime, out = ac.createGain(); out.gain.value = vol; out.connect(master);
+  [[1, 1, 2.2], [2.76, .35, 1.1], [5.4, .12, .6]].forEach(([m, a, d]) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f * m;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .006); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .05);
+  });
 }
 const arpeggio = (ids, gap = .16, vol = .22) => ids.forEach((i, k) => pluck(NOTES[i], vol, k * gap));
 
@@ -378,22 +412,22 @@ function nextLine() {
   }
   // 每句台词开头只轻轻拨两个音（不再逐字出声）：每个角色一个音区，低音、慢，听着舒缓
   // 说话时每隔至少 0.32 秒「嘟」一声，在本角色的音区里缓缓走；旁白不出声
-  const names = Object.keys(run.pl.cast), lo = who === '驴' ? 3 : [5, 4, 6, 3, 5][Math.max(0, names.indexOf(who)) % 5];
-  const voice = who === '旁白' ? null : { i: lo + 1, at: 0 };
+  const names = Object.keys(run.pl.cast);
+  const k = run.k, spoken = speakLine(text, Math.max(0, names.indexOf(who)), who, () => {   // 念完再停一下进下一句
+    if (play === run && run.k === k) { clearTimeout(run.timer); run.timer = setTimeout(nextLine, 900); }
+  });
+  if (!spoken && who !== '旁白') chime(NOTES[[7, 6, 8, 5, 9][Math.max(0, names.indexOf(who)) % 5]]);
   puppetSpeak(run, who);
   let n = 0; const chars = [...text];
   run.fill = () => { sp.textContent = text; if (bodyEl) bodyEl.textContent = text; };
-  run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join(''), now = performance.now();
-    if (voice && now - voice.at > 320 && !/[，。！？、…—（）「」\s]/.test(chars[n - 1])) {
-      voice.at = now; voice.i = Math.max(lo, Math.min(lo + 3, voice.i + (Math.random() < .5 ? -1 : 1))); woody(NOTES[voice.i]);
-    }
+  run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join('');
     sp.textContent = t; if (bodyEl) bodyEl.textContent = t;
     if (n >= chars.length) { clearInterval(run.typing); run.typing = 0; puppetQuiet(run, who); } }, 75);
-  run.timer = setTimeout(nextLine, 1500 + chars.length * 75 + chars.length * 90);
+  run.timer = setTimeout(nextLine, (spoken ? 6000 : 1500) + chars.length * 75 + chars.length * 90);   // 配音时这是兜底：正常靠念完触发
 }
 function endPlay(instant) {
   const run = play; if (!run) return;
-  clearTimeout(run.timer); clearInterval(run.typing); play = null;
+  clearTimeout(run.timer); clearInterval(run.typing); play = null; stopSpeech();
   if (run.bub) { run.bub.remove(); bubbles.delete(run.bub); }
   clearPuppets(run);
   stageEl.style.transform = ''; viewerEl.classList.remove('theater');
