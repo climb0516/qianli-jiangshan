@@ -4,7 +4,8 @@
 // 也会改主脚本的 glide（平滑滑到某处）、vel、dwell、idleT2
 (() => {
 const FUN = window.FUN = {};
-const S = Object.assign({ play: true, talk: true, weather: 'auto', night: 'auto', sound: false, quiz: true }, safeJSON(localStorage.getItem('qj-fun')));
+const S = Object.assign({ play: true, talk: true, weather: 'auto', night: 'auto', sound: true, voice: true, quiz: true }, safeJSON(localStorage.getItem('qj-fun')));
+if (!localStorage.getItem('qj-snd2')) { S.sound = true; try { localStorage.setItem('qj-fun', JSON.stringify(S)); localStorage.setItem('qj-snd2', '1'); } catch {} }   // 声音改成默认开：老访客也打开一次
 function safeJSON(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
 const save = () => { try { localStorage.setItem('qj-fun', JSON.stringify(S)); } catch {} };
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -159,7 +160,7 @@ viewerEl.insertAdjacentHTML('beforeend', `<div id="theater"><div class="lb t"><b
 const $ = id => document.getElementById(id);
 const fx = $('fx'), fctx = fx.getContext('2d'), veil = $('veil'), vctx = veil.getContext('2d');
 const tr = document.querySelector('#ctl .tr');
-tr.insertAdjacentHTML('afterbegin', `<button id="funBtn" class="pt-only" title="趣味：画中人说话、天气、古琴声、问答">✦ 趣味</button>`);
+tr.insertAdjacentHTML('afterbegin', `<button id="funBtn" class="pt-only" title="趣味：画中人说话、天气、古琴声、问答">✦ 趣味</button><button id="sndBtn" class="pt-only" title="声音开关"></button>`);
 document.getElementById('ctl').insertAdjacentHTML('beforeend', `<div id="funBox" class="pt-only" hidden></div>`);
 const funBox = $('funBox');
 function renderFun() {
@@ -167,7 +168,7 @@ function renderFun() {
   const chips = (k, label, opts) => `<div class="r"><span>${label}</span><div class="chips">${opts.map(([v, t]) => `<button data-k="${k}" data-v="${v}" class="${S[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
   const plays = isPaint() && G.play ? playOrder().map(([i], k) => `<button data-play="${i}"><em>第${NUM[k] || k + 1}折</em>${esc(G.play[i].title)}</button>`).join('') : '';
   funBox.innerHTML = (plays ? `<h6>本卷小剧场 · 点一折直接开演</h6><div class="plays">${plays}</div>` : '') + tog('play', '画中小剧场') + tog('talk', '画中人随口一句') + chips('weather', '天气', [['auto', '随季节'], ['snow', '雪'], ['petal', '花'], ['rain', '雨'], ['firefly', '萤'], ['leaf', '叶'], ['none', '无']])
-    + chips('night', '夜色', [['auto', '随时辰'], ['day', '白天'], ['night', '月夜']]) + tog('sound', '古琴声') + tog('quiz', '画中问答')
+    + chips('night', '夜色', [['auto', '随时辰'], ['day', '白天'], ['night', '月夜']]) + tog('sound', '声音') + tog('voice', '人物配音') + tog('quiz', '画中问答')
     + `<button class="again" data-coach="1">重看新手引导</button><p class="egg">听说全屏看画久了，会有贵客来访……等不及的话，在键盘上敲 yulan，或者连点三下底部的画名。</p>`;
 }
 funBox.addEventListener('click', e => {
@@ -175,9 +176,18 @@ funBox.addEventListener('click', e => {
   if (e.target.closest('button[data-coach]')) { closeFun(); showCoach(); return; }
   const b = e.target.closest('button[data-k]'); if (!b) return;
   const k = b.dataset.k, v = b.dataset.v; S[k] = (k === 'weather' || k === 'night') ? v : v === '1'; save(); renderFun();
+  if (k === 'sound') renderSnd();
+  if ((k === 'sound' || k === 'voice') && !S[k]) stopSpeech();
   if (k === 'sound' && S.sound) { ensureAudio(); pluck(NOTES[5], .3); setTimeout(() => pluck(NOTES[7], .25), 180); }
   if (k === 'weather') resetWeather(); if (k === 'night') applyNight(); if (k === 'talk' && !S.talk) clearBubbles(); if (k === 'quiz' && !S.quiz) hideQuiz();
 });
+const sndBtn = $('sndBtn');
+function renderSnd() { sndBtn.textContent = S.sound ? '声音 · 开' : '声音 · 关'; sndBtn.classList.toggle('on', S.sound); }
+sndBtn.addEventListener('click', () => { S.sound = !S.sound; save(); renderSnd(); if (!S.sound) stopSpeech(); if (!funBox.hidden) renderFun(); if (S.sound) arpeggio([5, 7, 9], .14, .26); });
+renderSnd();
+// 浏览器要求先有一次点击/按键才能出声：第一次交互时把音频打开
+const unlock = () => { if (S.sound) { ensureAudio(); unlockVoice(); } removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
+addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
 function closeFun() { funBox.hidden = true; $('funBtn').classList.remove('on'); }
 $('funBtn').addEventListener('click', () => { funBox.hidden = !funBox.hidden; $('funBtn').classList.toggle('on', !funBox.hidden);
   if (!funBox.hidden) { renderFun(); $('funBtn').classList.remove('new'); localStorage.setItem('qj-fun-seen', '1'); } });
@@ -209,6 +219,33 @@ function thud(vol = .5) {     // 盖章：一声闷响
   if (!S.sound || !ensureAudio()) return;
   const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(48, t + .18);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
+}
+// ---------- 人物配音：台词提前录好放在 audio/<画>/<第几折>-<第几句>.mp3 ----------
+// 录音用 tools/gen_voice.py 生成：角色轮流用「萌萌的少年音」和「低沉憨厚的大块头音」，旁白用温和女声
+const AUDIO_V = 2;   // 重新录音后加一，避免浏览器用旧录音
+const voiceEl = new Audio(); voiceEl.preload = 'auto';
+let voiceDone = null;
+voiceEl.addEventListener('ended', () => { const f = voiceDone; voiceDone = null; f?.(); });
+voiceEl.addEventListener('error', () => { const f = voiceDone; voiceDone = null; f?.(); });
+function stopSpeech() { voiceDone = null; voiceEl.pause(); }
+// 手机浏览器要求在点击里先播一次，之后才能自动播：第一次交互时静音播一下解锁
+function unlockVoice() { voiceEl.muted = true; voiceEl.src = 'audio/hangong/0-0.mp3'; voiceEl.play().then(() => { if (voiceEl.muted) { voiceEl.pause(); voiceEl.muted = false; } }, () => { voiceEl.muted = false; }); }
+function speakLine(i, k, onend) {
+  if (!S.sound || !S.voice) return false;
+  stopSpeech(); voiceEl.muted = false; voiceEl.src = `audio/${P.id}/${i}-${k}.mp3?v=${AUDIO_V}`; voiceDone = onend;
+  voiceEl.play().catch(() => { if (voiceDone === onend) { voiceDone = null; onend(); } });
+  return true;
+}
+
+// 剧中人每说一句，气泡冒出来时轻轻「叮」一声：像风铃，正弦基音加两个不协和的泛音，余音长、音量小；说话过程中不出声
+function chime(f, vol = .09) {
+  if (!S.sound || !ensureAudio()) return;
+  const t = ac.currentTime, out = ac.createGain(); out.gain.value = vol; out.connect(master);
+  [[1, 1, 2.2], [2.76, .35, 1.1], [5.4, .12, .6]].forEach(([m, a, d]) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f * m;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .006); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .05);
+  });
 }
 const arpeggio = (ids, gap = .16, vol = .22) => ids.forEach((i, k) => pluck(NOTES[i], vol, k * gap));
 
@@ -359,17 +396,24 @@ function nextLine() {
     const el = document.createElement('div'); el.className = 'mark bubble play' + (pos2[1] < 0.3 ? ' below' : '');
     el.innerHTML = `<span><i>${esc(who)}</i><b style="font-weight:400"></b></span>`; addBubble(el, pos2[0], pos2[1]); run.bub = el; bodyEl = el.querySelector('b');
   }
-  const names = Object.keys(run.pl.cast); pluck(NOTES[5 + Math.max(0, names.indexOf(who)) * 2 % 6], .2);
+  // 每句台词开头只轻轻拨两个音（不再逐字出声）：每个角色一个音区，低音、慢，听着舒缓
+  // 说话时每隔至少 0.32 秒「嘟」一声，在本角色的音区里缓缓走；旁白不出声
+  const names = Object.keys(run.pl.cast);
+  const k = run.k, spoken = speakLine(run.i, k, () => {   // 念完再停一下进下一句
+    if (play === run && run.k === k) { clearTimeout(run.timer); run.timer = setTimeout(nextLine, 900); }
+  });
+  if (!spoken && who !== '旁白') chime(NOTES[[7, 6, 8, 5, 9][Math.max(0, names.indexOf(who)) % 5]]);
   puppetSpeak(run, who);
   let n = 0; const chars = [...text];
   run.fill = () => { sp.textContent = text; if (bodyEl) bodyEl.textContent = text; };
-  run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join(''); sp.textContent = t; if (bodyEl) bodyEl.textContent = t;
-    if (n >= chars.length) { clearInterval(run.typing); run.typing = 0; puppetQuiet(run, who); } }, 55);
-  run.timer = setTimeout(nextLine, 1500 + chars.length * 55 + chars.length * 90);
+  run.typing = setInterval(() => { n++; const t = chars.slice(0, n).join('');
+    sp.textContent = t; if (bodyEl) bodyEl.textContent = t;
+    if (n >= chars.length) { clearInterval(run.typing); run.typing = 0; puppetQuiet(run, who); } }, 75);
+  run.timer = setTimeout(nextLine, (spoken ? 6000 : 1500) + chars.length * 75 + chars.length * 90);   // 配音时这是兜底：正常靠念完触发
 }
 function endPlay(instant) {
   const run = play; if (!run) return;
-  clearTimeout(run.timer); clearInterval(run.typing); play = null;
+  clearTimeout(run.timer); clearInterval(run.typing); play = null; stopSpeech();
   if (run.bub) { run.bub.remove(); bubbles.delete(run.bub); }
   clearPuppets(run);
   stageEl.style.transform = ''; viewerEl.classList.remove('theater');
