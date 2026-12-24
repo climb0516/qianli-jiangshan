@@ -75,6 +75,16 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   #funBox .chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
   #ctl #funBox button { font-size: 12px; padding: 4px 9px; background: rgba(239,228,201,.06); backdrop-filter: none; }
   #ctl #funBox button.on { border-color: #d9b876; color: #20170c; background: #d9b876; }
+  #funBox .bgmInfo { display: flex; align-items: center; gap: 8px; padding: 0 0 6px; font-size: 12px; border-bottom: 1px dashed rgba(239,228,201,.15); }
+  #funBox .bgmInfo b { flex: 1; min-width: 0; font-weight: normal; color: #d9b876; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #funBox .bgmInfo input { width: 96px; accent-color: #d9b876; }
+  #funBox .bgmTip { margin: 0; padding: 0 0 6px; font-size: 11.5px; line-height: 1.5; opacity: .62; border-bottom: 1px dashed rgba(239,228,201,.15); }
+  #bgmWin { position: fixed; left: 16px; bottom: 96px; z-index: 50; width: 240px; border-radius: 10px; overflow: hidden; background: #000;
+    border: 1px solid rgba(217,184,118,.55); box-shadow: 0 6px 24px rgba(0,0,0,.5); cursor: zoom-in; transition: width .3s ease; }
+  #bgmWin.big { width: min(480px, calc(100vw - 32px)); cursor: zoom-out; }
+  #bgmWin video { display: block; width: 100%; }
+  #bgmWin .x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 16px; line-height: 24px; cursor: pointer; }
+  @media (max-width: 640px) { #bgmWin { width: 160px; bottom: 120px; left: 10px; } }
   #funBox .egg { margin: 8px 0 0; font-size: 12px; opacity: .6; line-height: 1.6; }
   /* 小剧场：上下黑边、四周压暗、镜头推近 */
   #stage { transition: opacity 1.6s ease, transform 1.5s cubic-bezier(.45,0,.2,1); }
@@ -168,25 +178,49 @@ function renderFun() {
   const chips = (k, label, opts) => `<div class="r"><span>${label}</span><div class="chips">${opts.map(([v, t]) => `<button data-k="${k}" data-v="${v}" class="${S[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
   const plays = isPaint() && G.play ? playOrder().map(([i], k) => `<button data-play="${i}"><em>第${NUM[k] || k + 1}折</em>${esc(G.play[i].title)}</button>`).join('') : '';
   funBox.innerHTML = (plays ? `<h6>本卷小剧场 · 点一折直接开演</h6><div class="plays">${plays}</div>` : '') + tog('play', '画中小剧场') + tog('talk', '画中人随口一句') + chips('weather', '天气', [['auto', '随季节'], ['snow', '雪'], ['petal', '花'], ['rain', '雨'], ['firefly', '萤'], ['leaf', '叶'], ['none', '无']])
-    + chips('night', '夜色', [['auto', '随时辰'], ['day', '白天'], ['night', '月夜']]) + tog('sound', '声音') + tog('voice', '人物配音') + tog('quiz', '画中问答')
+    + chips('night', '夜色', [['auto', '随时辰'], ['day', '白天'], ['night', '月夜']]) + tog('sound', '声音') + tog('voice', '人物配音') + bgmRow() + tog('quiz', '画中问答')
     + `<button class="again" data-coach="1">重看新手引导</button><p class="egg">听说全屏看画久了，会有贵客来访……等不及的话，在键盘上敲 yulan，或者连点三下底部的画名。</p>`;
 }
+function bgmRow() {
+  const playing = bgm.url && !bgmEl.paused;
+  const btns = bgm.url
+    ? `<button data-bgm="toggle" class="${playing ? 'on' : ''}">${playing ? '❚❚ 暂停' : '▶ 播放'}</button>${bgm.video ? `<button data-bgm="show" class="${bgm.show ? 'on' : ''}">画面</button>` : ''}<button data-bgm="pick">换一首</button><button data-bgm="clear">移除</button>`
+    : `<button data-bgm="pick">♪ 选一首</button>`;
+  return `<div class="r bgm"><span>自带 BGM</span><div class="chips">${btns}</div></div>`
+    + (bgm.url ? `<div class="bgmInfo"><b title="${esc(bgm.name)}">♪ ${esc(bgm.name)}</b><input type="range" min="0" max="100" value="${Math.round(bgm.vol * 100)}" data-bgmvol aria-label="BGM 音量"></div>`
+      : `<p class="bgmTip">从你自己的手机或电脑里选一首歌或一段视频，边看画边听。只在这台设备上播放，不会上传；人物配音时会自动调小。</p>`);
+}
+funBox.addEventListener('input', e => {
+  if (!e.target.matches('[data-bgmvol]')) return;
+  bgm.vol = e.target.value / 100; localStorage.setItem('qj-bgm-vol', bgm.vol); bgmLevel();
+});
 funBox.addEventListener('click', e => {
+  const bb = e.target.closest('button[data-bgm]');
+  if (bb) {
+    const a = bb.dataset.bgm;
+    if (a === 'pick') bgmPick.click();
+    else if (a === 'clear') { bgmSet(null); bgmStore(null); }
+    else if (a === 'show') { bgm.show = !bgm.show; localStorage.setItem('qj-bgm-show', bgm.show ? '1' : '0'); bgmWinShow(); }
+    else if (bgmEl.paused) { bgm.on = true; localStorage.setItem('qj-bgm-on', '1'); if (!S.sound) { S.sound = true; save(); renderSnd(); } bgmPlay(); }
+    else { bgm.on = false; localStorage.setItem('qj-bgm-on', '0'); bgmPause(); }
+    renderFun(); return;
+  }
   const pb = e.target.closest('button[data-play]'); if (pb) { closeFun(); startPlay(+pb.dataset.play); return; }
   if (e.target.closest('button[data-coach]')) { closeFun(); showCoach(); return; }
   const b = e.target.closest('button[data-k]'); if (!b) return;
   const k = b.dataset.k, v = b.dataset.v; S[k] = (k === 'weather' || k === 'night') ? v : v === '1'; save(); renderFun();
   if (k === 'sound') renderSnd();
   if ((k === 'sound' || k === 'voice') && !S[k]) stopSpeech();
+  if (k === 'sound') S.sound ? bgmPlay() : bgmPause();
   if (k === 'sound' && S.sound) { ensureAudio(); pluck(NOTES[5], .3); setTimeout(() => pluck(NOTES[7], .25), 180); }
   if (k === 'weather') resetWeather(); if (k === 'night') applyNight(); if (k === 'talk' && !S.talk) clearBubbles(); if (k === 'quiz' && !S.quiz) hideQuiz();
 });
 const sndBtn = $('sndBtn');
 function renderSnd() { sndBtn.textContent = S.sound ? '声音 · 开' : '声音 · 关'; sndBtn.classList.toggle('on', S.sound); }
-sndBtn.addEventListener('click', () => { S.sound = !S.sound; save(); renderSnd(); if (!S.sound) stopSpeech(); if (!funBox.hidden) renderFun(); if (S.sound) arpeggio([5, 7, 9], .14, .26); });
+sndBtn.addEventListener('click', () => { S.sound = !S.sound; save(); renderSnd(); if (!S.sound) { stopSpeech(); bgmPause(); } else bgmPlay(); if (!funBox.hidden) renderFun(); if (S.sound) arpeggio([5, 7, 9], .14, .26); });
 renderSnd();
 // 浏览器要求先有一次点击/按键才能出声：第一次交互时把音频打开
-const unlock = () => { if (S.sound) { ensureAudio(); unlockVoice(); } removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
+const unlock = () => { if (S.sound) { ensureAudio(); unlockVoice(); bgmPlay(); } removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
 addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
 function closeFun() { funBox.hidden = true; $('funBtn').classList.remove('on'); }
 $('funBtn').addEventListener('click', () => { funBox.hidden = !funBox.hidden; $('funBtn').classList.toggle('on', !funBox.hidden);
@@ -236,6 +270,52 @@ function speakLine(i, k, onend) {
   voiceEl.play().catch(() => { if (voiceDone === onend) { voiceDone = null; onend(); } });
   return true;
 }
+
+// ---------- 自带 BGM：从自己的手机/电脑里选一首歌当背景音乐 ----------
+// 歌只在这台设备上播放，不上传；存进本机 IndexedDB，下次打开自动带上。网站本身不放任何歌曲。
+// 人物配音时 BGM 自动压低，说完再恢复；「声音」关掉时 BGM 也停。
+// 选的是视频（比如 mp4）时，左下角开一个小窗放画面：点画面放大/缩小，× 只收起画面、音乐照放
+document.body.insertAdjacentHTML('beforeend', `<div id="bgmWin" hidden><video playsinline loop preload="auto"></video><button class="x" title="收起画面（音乐继续）">×</button></div>`);
+const bgmWin = $('bgmWin'), bgmEl = bgmWin.querySelector('video');
+const bgm = { name: '', url: '', vol: +(localStorage.getItem('qj-bgm-vol') || .5), on: localStorage.getItem('qj-bgm-on') !== '0', show: localStorage.getItem('qj-bgm-show') !== '0', video: false, duck: false, fade: 0 };
+function bgmLevel() {
+  const target = bgm.duck ? bgm.vol * .2 : bgm.vol; cancelAnimationFrame(bgm.fade);
+  const step = () => { const d = target - bgmEl.volume; if (Math.abs(d) < .01) { bgmEl.volume = target; return; } bgmEl.volume = Math.max(0, Math.min(1, bgmEl.volume + d * .15)); bgm.fade = requestAnimationFrame(step); };
+  step();
+}
+function bgmPlay() { if (!bgm.url || !bgm.on || !S.sound) return; bgmLevel(); bgmEl.play().catch(() => {}); }
+function bgmPause() { bgmEl.pause(); }
+const bgmDB = () => new Promise((ok, no) => { const r = indexedDB.open('qj-bgm', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function bgmStore(v) {
+  try { const db = await bgmDB(); await new Promise((ok, no) => { const t = db.transaction('f', 'readwrite'); v ? t.objectStore('f').put(v, 'cur') : t.objectStore('f').delete('cur'); t.oncomplete = ok; t.onerror = () => no(t.error); }); db.close(); } catch (e) { /* 隐私模式等存不了就只本次有效 */ }
+}
+function bgmSet(blob, name) {
+  if (bgm.url) URL.revokeObjectURL(bgm.url);
+  bgm.url = blob ? URL.createObjectURL(blob) : ''; bgm.name = blob ? name : '';
+  bgm.video = false; bgmWinShow();
+  if (bgm.url) { bgmEl.src = bgm.url; } else { bgmEl.pause(); bgmEl.removeAttribute('src'); bgmEl.load(); }
+  if (!funBox.hidden) renderFun();
+}
+(async () => { try { const db = await bgmDB(); const v = await new Promise(ok => { const r = db.transaction('f').objectStore('f').get('cur'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); db.close(); if (v?.blob) bgmSet(v.blob, v.name); } catch (e) {} })();
+const bgmPick = document.createElement('input'); bgmPick.type = 'file'; bgmPick.accept = 'audio/*,video/mp4,.mp3,.m4a,.mp4,.aac,.wav,.ogg,.flac'; bgmPick.hidden = true; document.body.appendChild(bgmPick);
+bgmPick.addEventListener('change', () => {
+  const f = bgmPick.files[0]; bgmPick.value = ''; if (!f) return;
+  bgmSet(f, f.name.replace(/\.[^.]+$/, '')); bgmStore({ blob: f, name: bgm.name });
+  bgm.on = true; localStorage.setItem('qj-bgm-on', '1');
+  if (!S.sound) { S.sound = true; save(); renderSnd(); }
+  bgmPlay(); if (!funBox.hidden) renderFun();
+});
+voiceEl.addEventListener('playing', () => { if (!voiceEl.muted) { bgm.duck = true; bgmLevel(); } });
+for (const ev of ['pause', 'ended', 'error']) voiceEl.addEventListener(ev, () => { if (bgm.duck) { bgm.duck = false; bgmLevel(); } });
+function bgmWinShow() { bgmWin.hidden = !(bgm.url && bgm.video && bgm.show && !bgmEl.paused); }
+bgmEl.addEventListener('loadedmetadata', () => { bgm.video = bgmEl.videoWidth > 0; bgmWinShow(); if (!funBox.hidden) renderFun(); });
+bgmEl.addEventListener('play', () => { bgmWinShow(); if (!funBox.hidden) renderFun(); });
+bgmEl.addEventListener('pause', () => { bgmWinShow(); if (!funBox.hidden) renderFun(); });
+bgmWin.addEventListener('pointerdown', e => e.stopPropagation());
+bgmWin.addEventListener('click', e => {
+  if (e.target.closest('.x')) { bgm.show = false; localStorage.setItem('qj-bgm-show', '0'); bgmWinShow(); if (!funBox.hidden) renderFun(); return; }
+  bgmWin.classList.toggle('big');
+});
 
 // 剧中人每说一句，气泡冒出来时轻轻「叮」一声：像风铃，正弦基音加两个不协和的泛音，余音长、音量小；说话过程中不出声
 function chime(f, vol = .09) {
